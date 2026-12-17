@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slapllion — Викторина по Slap Battles (2–3 игрока)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js';document.head.appendChild(s);"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #334155;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --blue: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+    body {
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .header { text-align: center; margin-bottom: 22px; }
+
+    .logo {
+      font-size: 2.2rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #fbbf24, #f97316);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.25s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+      color: #fff;
+    }
+
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-blue { background: var(--blue); }
+    .btn-blue:hover { background: #2563eb; }
+    .btn-green { background: var(--green); color: #0f172a; }
+    .btn-green:hover { background: #059669; }
+    .btn-secondary { background: var(--card-light); margin-top: 10px; }
+    .btn-secondary:hover { background: #475569; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .menu-grid { display: grid; gap: 12px; margin-top: 16px; }
+    .input-group { margin-bottom: 14px; position: relative; }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 2px solid var(--card-light);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    .mp-box {
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 14px;
+      padding: 18px;
+      margin-top: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .room-code-display {
+      font-size: 2.3rem;
+      font-weight: 900;
+      letter-spacing: 8px;
+      text-align: center;
+      color: var(--accent);
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 12px;
+      margin: 10px 0;
+      user-select: all;
+      border: 1px dashed rgba(245, 158, 11, 0.4);
+    }
+
+    .join-row { display: flex; gap: 10px; margin-top: 10px; }
+    .join-row input { text-align: center; letter-spacing: 5px; font-weight: 800; font-size: 1.2rem; }
+    .join-row .btn { width: auto; white-space: nowrap; padding: 14px 24px; }
+
+    .status-text { text-align: center; font-size: 0.9rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .status-ok { color: #34d399; font-weight: 700; }
+    .status-err { color: #f87171; font-weight: 700; }
+
+    .lobby-players {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 12px 0;
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 10px;
+    }
+
+    .lobby-player-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.95rem;
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .lobby-player-item:last-child { border-bottom: none; }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0f172a;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      font-weight: 700;
+    }
+
+    .timer { color: var(--accent); font-size: 1.15rem; }
+    .timer.danger { color: var(--red); animation: pulse 0.6s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .player-card {
+      background: rgba(15, 23, 42, 0.7);
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .player-card.me { border-color: rgba(245, 158, 11, 0.45); }
+    .player-card.done { border-color: rgba(16, 185, 129, 0.5); }
+    .player-name { font-size: 0.9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slaps-val { color: var(--accent); font-weight: 800; font-size: 1.05rem; }
+
+    .question-box {
+      background: #0f172a;
+      padding: 20px;
+      border-radius: 14px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 18px;
+      line-height: 1.4;
+      border-left: 4px solid var(--accent);
+    }
+
+    .suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #1e293b;
+      border: 1px solid var(--card-light);
+      border-radius: 12px;
+      margin-top: 4px;
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 20;
+      display: none;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+
+    .suggestion-item { padding: 10px 14px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .suggestion-item:hover { background: var(--blue); }
+
+    .feedback {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 600;
+      display: none;
+      line-height: 1.45;
+    }
+
+    .feedback.success { display: block; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .feedback.error { display: block; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .feedback.info { display: block; background: rgba(59, 130, 246, 0.15); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+
+    .shake { animation: shake 0.3s; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .final-title { font-size: 1.8rem; font-weight: 900; text-align: center; margin-bottom: 12px; }
+    .final-stats { background: #0f172a; padding: 18px; border-radius: 14px; margin-bottom: 18px; text-align: center; }
+    .big-score { font-size: 2.2rem; font-weight: 900; color: var(--accent); margin: 6px 0; }
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 1.05rem;
+    }
+    .rank-row:last-child { border-bottom: none; }
+    .small-note { font-size: 0.83rem; color: var(--muted); margin-top: 6px; line-height: 1.35; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="logo">👋 SLAPLLION</div>
+    <div class="subtitle">18 категорий по Slap Battles • Одиночный режим и мультиплеер до 3 игроков</div>
+  </div>
+
+  <!-- ГЛАВНОЕ МЕНЮ -->
+  <div id="menuScreen" class="screen active">
+    <div class="input-group">
+      <input type="text" id="playerNameInput" placeholder="Твой никнейм (например, SlapMaster)" maxlength="16" />
+    </div>
+
+    <div class="menu-grid">
+      <button class="btn btn-primary" onclick="startSoloGame()">🎮 Одиночная игра (7 случайных раундов)</button>
+      <button class="btn btn-blue" onclick="openMultiplayerLobby()">🌐 Мультиплеер по сети (2–3 игрока)</button>
+    </div>
+  </div>
+
+  <!-- ЛОББИ МУЛЬТИПЛЕЕРА -->
+  <div id="lobbyScreen" class="screen">
+    <!-- Блок создания комнаты (Хост) -->
+    <div class="mp-box" id="hostPanel">
+      <div style="font-weight: 700; text-align: center; font-size: 1.05rem;">👑 Создать комнату (до 3 игроков)</div>
+      <div class="status-text" id="hostStatus">Создание комнаты...</div>
+      <div class="room-code-display" id="myRoomCode">----</div>
+      <div class="small-note" style="text-align: center;">Отправь этот 4-значный код друзьям. Они могут зайти со своих телефонов или ПК.</div>
+
+      <div class="lobby-players" id="lobbyList"></div>
+
+      <button class="btn btn-green" id="startMatchBtn" onclick="hostStartMultiplayerMatch()" disabled>🚀 Начать игру (нужно 2–3 игрока)</button>
+    </div>
+
+    <!-- Блок входа по коду (Гость) -->
+    <div class="mp-box" id="joinPanel">
+      <div style="font-weight: 700; text-align: center; font-size: 1.05rem;">👤 Войти в комнату друга</div>
+      <div class="join-row">
+        <input type="text" id="joinCodeInput" placeholder="0000" maxlength="4" inputmode="numeric" />
+        <button class="btn btn-primary" id="joinBtn" onclick="joinOnlineRoom()">Войти</button>
+      </div>
+      <div class="status-text" id="joinStatus"></div>
+    </div>
+
+    <button class="btn btn-secondary" onclick="backToMenu()">← Назад в меню</button>
+  </div>
+
+  <!-- ЭКРАН ИГРЫ -->
+  <div id="gameScreen" class="screen">
+    <div class="top-bar">
+      <span id="roundLabel">Раунд 1 / 7</span>
+      <span class="timer" id="timerLabel">15с</span>
+    </div>
+
+    <div class="scoreboard" id="scoreboard"></div>
+
+    <div class="question-box" id="questionLabel">Загрузка вопроса...</div>
+
+    <div class="input-group">
+      <input type="text" id="answerInput" placeholder="Введи название перчатки на английском..." autocomplete="off" />
+      <div class="suggestions" id="suggestionsBox"></div>
+    </div>
+
+    <button class="btn btn-primary" id="submitBtn" onclick="submitAnswer()">👋 Ударить!</button>
+
+    <div class="feedback" id="feedbackBox"></div>
+  </div>
+
+  <!-- ЭКРАН ФИНАЛА -->
+  <div id="endScreen" class="screen">
+    <div class="final-title" id="finalTitle">Игра окончена!</div>
+    <div class="final-stats" id="finalStats"></div>
+    <button class="btn btn-primary" onclick="backToMenu()">🔄 В главное меню</button>
+  </div>
+</div>
+
+<script>
+  const QUESTIONS_POOL = [
+    {
+      q: "Назовите перчатку с мгновенным убийством (One-Shot)",
+      answers: [
+        { name: "OVERKILL", percent: 40 },
+        { name: "God's Hand", percent: 30 },
+        { name: "Error", percent: 18 },
+        { name: "The Flex", percent: 10 },
+        { name: "Edgelord", percent: 2 }
+      ]
+    },
+    {
+      q: "Назовите любую бейдж-перчатку (Badge Glove)",
+      answers: [
+        { name: "bob", percent: 25 },
+        { name: "rob", percent: 20 },
+        { name: "Elude", percent: 15 },
+        { name: "Detonator", percent: 8 },
+        { name: "Admin", percent: 5 },
+        { name: "Avatar", percent: 3 },
+        { name: "Scrap", percent: 1.5 },
+        { name: "Retro", percent: 12 },
+        { name: "Psycho", percent: 10 },
+        { name: "Kinetic", percent: 7 },
+        { name: "Flamarang", percent: 6 },
+        { name: "Alchemist", percent: 9 }
+      ]
+    },
+    {
+      q: "Назовите перчатку за геймпасс (Gamepass)",
+      answers: [
+        { name: "OVERKILL", percent: 45 },
+        { name: "CUSTOM", percent: 25 },
+        { name: "Spectator", percent: 15 },
+        { name: "Titan", percent: 8 },
+        { name: "Ultra Instinct", percent: 5 },
+        { name: "Vampire", percent: 2 }
+      ]
+    },
+    {
+      q: "Назовите перчатку из режима Slap Royale",
+      answers: [
+        { name: "Detonator", percent: 35 },
+        { name: "Spy", percent: 25 },
+        { name: "Chain", percent: 18 },
+        { name: "Charge", percent: 12 },
+        { name: "Dominance", percent: 6 },
+        { name: "Witch", percent: 4 }
+      ]
+    },
+    {
+      q: "Назовите перчатку, связанную со сном или кошмарами",
+      answers: [
+        { name: "zzzzzzz", percent: 50 },
+        { name: "Nightmare", percent: 30 },
+        { name: "Dream", percent: 15 },
+        { name: "Pillow", percent: 5 }
+      ]
+    },
+    {
+      q: "Назовите перчатку за победу над боссом The Guide",
+      answers: [
+        { name: "Avatar", percent: 50 },
+        { name: "Relude", percent: 30 },
+        { name: "Hunter", percent: 20 }
+      ]
+    },
+    {
+      q: "Назовите стартовую или дешёвую перчатку (до 100 Slaps)",
+      answers: [
+        { name: "Default", percent: 45 },
+        { name: "Diamond", percent: 25 },
+        { name: "Dual", percent: 15 },
+        { name: "Brick", percent: 10 },
+        { name: "Snow", percent: 5 },
+        { name: "Spin", percent: 3 }
+      ]
+    },
+    {
+      q: "Назовите перчатку, которая спавнит объекты или постройки на арене",
+      answers: [
+        { name: "Fort", percent: 35 },
+        { name: "Brick", percent: 25 },
+        { name: "Engineer", percent: 18 },
+        { name: "Obby", percent: 12 },
+        { name: "Tycoon", percent: 7 },
+        { name: "Oven", percent: 3 }
+      ]
+    },
+    {
+      q: "Назовите перчатку со стихией огня, лавы или взрывов",
+      answers: [
+        { name: "OVERKILL", percent: 38 },
+        { name: "Detonator", percent: 22 },
+        { name: "Flamarang", percent: 15 },
+        { name: "Meteor", percent: 12 },
+        { name: "Sun", percent: 8 },
+        { name: "Firework", percent: 5 }
+      ]
+    },
+    {
+      q: "Назовите перчатку, связанную с животными или существами",
+      answers: [
+        { name: "Squid", percent: 35 },
+        { name: "Chicken", percent: 25 },
+        { name: "Fish", percent: 18 },
+        { name: "Kraken", percent: 12 },
+        { name: "Sbeve", percent: 7 },
+        { name: "hive", percent: 3 }
+      ]
+    },
+    {
+      q: "Назовите перчатку, которая меняет размер или форму игрока",
+      answers: [
+        { name: "Titan", percent: 40 },
+        { name: "Diamond", percent: 25 },
+        { name: "Megarock", percent: 18 },
+        { name: "CUSTOM", percent: 10 },
+        { name: "Sbeve", percent: 7 }
+      ]
+    },
+    {
+      q: "Назовите хэллоуинскую или праздничную перчатку (Event)",
+      answers: [
+        { name: "Hallow Jack", percent: 30 },
+        { name: "Rattlebones", percent: 25 },
+        { name: "Necromancer", percent: 18 },
+        { name: "Mitten", percent: 14 },
+        { name: "Snowball", percent: 8 },
+        { name: "Santa", percent: 5 }
+      ]
+    },
+    {
+      q: "Назовите перчатку с управлением гравитацией или полётом",
+      answers: [
+        { name: "Space", percent: 35 },
+        { name: "Gravity", percent: 25 },
+        { name: "Cloud", percent: 18 },
+        { name: "Balloony", percent: 12 },
+        { name: "UFO", percent: 6 },
+        { name: "Moon", percent: 4 }
+      ]
+    },
+    {
+      q: "Назовите перчатку, способную отражать или блокировать удары",
+      answers: [
+        { name: "Reverse", percent: 42 },
+        { name: "Parry", percent: 28 },
+        { name: "Shield", percent: 15 },
+        { name: "Blocked", percent: 10 },
+        { name: "Golden", percent: 5 }
+      ]
+    },
+    {
+      q: "Назовите перчатку с телепортацией или перемещением в пространстве",
+      answers: [
+        { name: "Swapper", percent: 30 },
+        { name: "Wormhole", percent: 25 },
+        { name: "Blink", percent: 18 },
+        { name: "Elude", percent: 14 },
+        { name: "Recall", percent: 8 },
+        { name: "Phase", percent: 5 }
+      ]
+    },
+    {
+      q: "Назовите перчатку, которая усиливается от убийств или времени",
+      answers: [
+        { name: "Killstreak", percent: 45 },
+        { name: "Reaper", percent: 28 },
+        { name: "Tycoon", percent: 15 },
+        { name: "Berserk", percent: 8 },
+        { name: "Kinetic", percent: 4 }
+      ]
+    },
+    {
+      q: "Назовите перчатку со спортивным инвентарём или играми",
+      answers: [
+        { name: "Ping Pong", percent: 35 },
+        { name: "Baller", percent: 28 },
+        { name: "Home Run", percent: 20 },
+        { name: "Dice", percent: 11 },
+        { name: "Joust", percent: 6 }
+      ]
+    },
+    {
+      q: "Назовите перчатку с музыкальным или звуковым эффектом",
+      answers: [
+        { name: "Rhythm", percent: 35 },
+        { name: "Boogie", percent: 28 },
+        { name: "Beatdown", percent: 18 },
+        { name: "Noise", percent: 12 },
+        { name: "Bombo", percent: 7 }
+      ]
+    }
+  ];
+
+  const ALL_GLOVES = [
+    "Default", "Spin", "Dual", "Diamond", "zzzzzzz", "Brick", "Snow", "Pull", "Flash",
+    "Spring", "Swapper", "Bull", "Dice", "Ghost", "Thanos", "Stun", "Za Hando", "Fort",
+    "Magnet", "Pusher", "Anchor", "Space", "Boomerang", "Speedrun", "Mail", "Golden",
+    "Squid", "Cheeky", "Reaper", "Replica", "Defense", "Killstreak", "Reverse", "Shukuchi",
+    "Duelist", "woah", "Ice", "Adios", "Blocked", "Engineer", "Rocky", "Coil", "Conveyor",
+    "Balloony", "Phantom", "Wormhole", "STOP", "Track", "Tableflip", "Shield", "Booster",
+    "Ping Pong", "Baller", "Home Run", "Whirlwind", "Slicer", "Excavator", "Nightmare",
+    "Thor", "Cloud", "Gravity", "Parry", "Jebaited", "Meteor", "Oven", "Guardian Angel",
+    "Sun", "Ferryman", "Blackhole", "Blink", "Slapstick", "Beatdown", "Chicken", "bonk",
+    "Golem", "Grab", "Spoonful", "the schlob", "UFO", "hive", "Sbeve", "God's Hand",
+    "The Flex", "Error", "OVERKILL", "CUSTOM", "Spectator", "Titan", "Ultra Instinct",
+    "Vampire", "bob", "rob", "Elude", "Detonator", "Admin", "Avatar", "Scrap", "Retro",
+    "Psycho", "Kinetic", "Spy", "Chain", "Charge", "Dominance", "Witch", "Dream",
+    "Pillow", "Relude", "Hunter", "Edgelord", "Flamarang", "Alchemist", "Obby", "Tycoon",
+    "Firework", "Fish", "Kraken", "Megarock", "Hallow Jack", "Rattlebones", "Necromancer",
+    "Mitten", "Snowball", "Santa", "Moon", "Recall", "Phase", "Berserk", "Joust",
+    "Rhythm", "Boogie", "Noise", "Bombo"
+  ];
+
+  const MAX_PLAYERS = 3;
+  const ROUNDS_PER_MATCH = 7;
+  const ROOM_PREFIX = "slapllion-sb26-";
+
+  const PEER_OPTIONS = {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" }
+      ]
+    }
+  };
+
+  let isMultiplayer = false;
+  let isHost = false;
+  let peer = null;
+  let hostConnections = []; // для Хоста: подключения всех гостей
+  let guestConnection = null; // для Гостя: подключение к Хосту
+  let myPeerId = "p_" + Math.random().toString(36).slice(2, 9);
+
+  let myName = "Игрок";
+  let players = [];
+
+  let gameQuestions = [];
+  let currentRound = 0;
+  let timeLeft = 15;
+  let timerInterval = null;
+  let roundTransitionScheduled = false;
+
+  function playSlapSound(success) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = success ? "triangle" : "sawtooth";
+      osc.frequency.setValueAtTime(success ? 420 : 150, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(success ? 880 : 75, ctx.currentTime + 0.16);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.19);
+    } catch (e) {}
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function getPlayerName() {
+    const val = document.getElementById('playerNameInput').value.trim();
+    return val || "Игрок_" + Math.floor(100 + Math.random() * 900);
+  }
+
+  function pickRandomQuestions(count) {
+    const shuffled = [...QUESTIONS_POOL].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, count);
+  }
+
+  function setStatus(id, text, type = "") {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = "status-text " + (type === "ok" ? "status-ok" : type === "err" ? "status-err" : "");
+  }
+
+  // --- ОДИНОЧНАЯ ИГРА ---
+  function startSoloGame() {
+    isMultiplayer = false;
+    isHost = true;
+    myName = getPlayerName();
+    players = [{ id: myPeerId, name: myName, score: 0, roundDone: false, roundInfo: null }];
+    gameQuestions = pickRandomQuestions(ROUNDS_PER_MATCH);
+    setupGameUI();
+    startRound(0);
+  }
+
+  // --- МУЛЬТИПЛЕЕР ПО 4-ЗНАЧНОМУ КОДУ ЧЕРЕЗ ИНТЕРНЕТ (PeerJS) ---
+  function openMultiplayerLobby() {
+    myName = getPlayerName();
+    showScreen('lobbyScreen');
+    document.getElementById('hostPanel').style.display = 'block';
+    document.getElementById('joinPanel').style.display = 'block';
+    document.getElementById('joinBtn').disabled = false;
+    document.getElementById('joinCodeInput').value = '';
+    setStatus('joinStatus', '');
+    initHostRoom();
+  }
+
+  function renderLobbyList() {
+    const html = players.map((p, idx) =>
+      `<div class="lobby-player-item">
+        <span>${idx === 0 ? "👑" : "👤"} ${p.name} ${p.id === myPeerId ? "(Ты)" : ""}</span>
+        <span style="color:var(--green);">В комнате</span>
+      </div>`
+    ).join('') + `<div class="small-note" style="text-align:center;">Игроков в комнате: ${players.length} / ${MAX_PLAYERS}</div>`;
+
+    document.getElementById('lobbyList').innerHTML = html;
+    const canStart = isHost && players.length >= 2 && players.length <= MAX_PLAYERS;
+    document.getElementById('startMatchBtn').disabled = !canStart;
+  }
+
+  function initHostRoom() {
+    cleanupNetwork();
+    if (typeof Peer === 'undefined') {
+      setStatus('hostStatus', "Не удалось загрузить модуль сети. Проверь интернет и обнови страницу.", "err");
+      return;
+    }
+
+    isHost = true;
+    isMultiplayer = true;
+    players = [{ id: myPeerId, name: myName, score: 0, roundDone: false, roundInfo: null }];
+    renderLobbyList();
+
+    const code = Math.floor(1000 + Math.random() * 9000).toString();
+    document.getElementById('myRoomCode').textContent = code;
+    setStatus('hostStatus', "Подключение к серверу комнат...");
+
+    peer = new Peer(ROOM_PREFIX + code, PEER_OPTIONS);
+
+    peer.on('open', () => {
+      setStatus('hostStatus', "✅ Комната открыта! Ждём друзей по коду " + code, "ok");
+    });
+
+    peer.on('error', (err) => {
+      if (err.type === 'unavailable-id') {
+        initHostRoom(); // Код занят, генерируем другой
+      } else {
+        setStatus('hostStatus', "Ошибка сети (" + err.type + "). Попробуй обновить страницу.", "err");
+      }
+    });
+
+    peer.on('connection', (conn) => {
+      if (players.length >= MAX_PLAYERS) {
+        conn.on('open', () => {
+          conn.send({ type: 'ROOM_FULL' });
+          setTimeout(() => conn.close(), 300);
+        });
+        return;
+      }
+
+      hostConnections.push(conn);
+
+      conn.on('data', (data) => {
+        if (!data || !data.type) return;
+        handleNetMessage(data.senderId, data, conn);
+      });
+
+      conn.on('close', () => {
+        hostConnections = hostConnections.filter(c => c !== conn);
+        if (conn.playerId) {
+          players = players.filter(p => p.id !== conn.playerId);
+          renderLobbyList();
+          broadcastFromHost({ type: 'LOBBY_STATE', players });
+        }
+      });
+    });
+  }
+
+  function joinOnlineRoom() {
+    const code = document.getElementById('joinCodeInput').value.trim();
+    if (!/^\d{4}$/.test(code)) {
+      setStatus('joinStatus', "Введи ровно 4 цифры кода!", "err");
+      return;
+    }
+    if (typeof Peer === 'undefined') {
+      setStatus('joinStatus', "Модуль сети ещё загружается, попробуй через 2 секунды.", "err");
+      return;
+    }
+
+    document.getElementById('joinBtn').disabled = true;
+    setStatus('joinStatus', "Подключение к комнате " + code + "...");
+
+    cleanupNetwork();
+    isHost = false;
+    isMultiplayer = true;
+
+    peer = new Peer(PEER_OPTIONS);
+    let connectedFlag = false;
+
+    peer.on('open', () => {
+      const conn = peer.connect(ROOM_PREFIX + code, { reliable: true });
+      guestConnection = conn;
+
+      conn.on('open', () => {
+        connectedFlag = true;
+        document.getElementById('hostPanel').style.display = 'none';
+        setStatus('joinStatus', "✅ Подключено к комнате " + code + "! Ждём, когда Хост запустит игру...", "ok");
+        conn.send({ type: 'HELLO', senderId: myPeerId, name: myName });
+      });
+
+      conn.on('data', (data) => {
+        if (!data || !data.type) return;
+        handleNetMessage(data.senderId, data, conn);
+      });
+
+      conn.on('close', () => {
+        if (connectedFlag) {
+          alert("Хост закрыл комнату или отключился.");
+          backToMenu();
+        }
+      });
+
+      setTimeout(() => {
+        if (!connectedFlag) {
+          setStatus('joinStatus', "❌ Не удалось зайти в комнату " + code + ". Проверь код или попроси друга пересоздать комнату.", "err");
+          document.getElementById('joinBtn').disabled = false;
+        }
+      }, 7000);
+    });
+
+    peer.on('error', (err) => {
+      if (err.type === 'peer-unavailable') {
+        setStatus('joinStatus', "❌ Комната с кодом " + code + " не найдена! Проверь цифры.", "err");
+      } else {
+        setStatus('joinStatus', "Ошибка подключения: " + err.type, "err");
+      }
+      document.getElementById('joinBtn').disabled = false;
+    });
+  }
+
+  function broadcastFromHost(payload) {
+    hostConnections.forEach(conn => {
+      if (conn && conn.open) {
+        conn.send({ ...payload, senderId: myPeerId });
+      }
+    });
+  }
+
+  function sendNetMessage(payload) {
+    if (isHost) {
+      broadcastFromHost(payload);
+    } else if (guestConnection && guestConnection.open) {
+      guestConnection.send({ ...payload, senderId: myPeerId });
+    }
+  }
+
+  function handleNetMessage(senderId, data, conn) {
+    if (data.type === 'HELLO' && isHost) {
+      if (players.length >= MAX_PLAYERS) {
+        conn.send({ type: 'ROOM_FULL' });
+        return;
+      }
+      conn.playerId = senderId;
+      if (!players.some(p => p.id === senderId)) {
+        players.push({ id: senderId, name: data.name, score: 0, roundDone: false, roundInfo: null });
+      }
+      renderLobbyList();
+      broadcastFromHost({ type: 'LOBBY_STATE', players });
+    } else if (data.type === 'ROOM_FULL' && !isHost) {
+      setStatus('joinStatus', "❌ В комнате уже максимум 3 игрока!", "err");
+      document.getElementById('joinBtn').disabled = false;
+    } else if (data.type === 'LOBBY_STATE' && !isHost) {
+      players = data.players;
+      const names = players.map(p => p.name).join(", ");
+      setStatus('joinStatus', `✅ В комнате (${players.length}/${MAX_PLAYERS}): ${names}. Ждём старт игры от Хоста...`, "ok");
+    } else if (data.type === 'START_GAME') {
+      isMultiplayer = true;
+      players = data.players;
+      gameQuestions = data.questions;
+      setupGameUI();
+      startRound(0);
+    } else if (data.type === 'ROUND_RESULT') {
+      const p = players.find(pl => pl.id === senderId);
+      if (p) {
+        p.roundDone = true;
+        p.roundInfo = data.info;
+        p.score = data.totalScore;
+      }
+      if (isHost) {
+        broadcastFromHost({ type: 'SYNC_PLAYERS', players });
+      }
+      renderScoreboard();
+      checkAllPlayersFinishedRound();
+    } else if (data.type === 'SYNC_PLAYERS' && !isHost) {
+      players = data.players;
+      renderScoreboard();
+      checkAllPlayersFinishedRound();
+    } else if (data.type === 'NEXT_ROUND') {
+      startRound(data.round);
+    }
+  }
+
+  function hostStartMultiplayerMatch() {
+    if (!isHost || players.length < 2) return;
+    isMultiplayer = true;
+    players.forEach(p => { p.score = 0; p.roundDone = false; p.roundInfo = null; });
+    gameQuestions = pickRandomQuestions(ROUNDS_PER_MATCH);
+    broadcastFromHost({ type: 'START_GAME', players, questions: gameQuestions });
+    setupGameUI();
+    startRound(0);
+  }
+
+  // --- ИГРОВОЙ ПРОЦЕСС ---
+  function setupGameUI() {
+    renderScoreboard();
+    showScreen('gameScreen');
+  }
+
+  function renderScoreboard() {
+    const sb = document.getElementById('scoreboard');
+    sb.innerHTML = players.map(p => {
+      const isMe = p.id === myPeerId;
+      const statusIcon = p.roundDone ? "✅ " : "";
+      return `
+        <div class="player-card ${isMe ? 'me' : ''} ${p.roundDone ? 'done' : ''}">
+          <div class="player-name">${statusIcon}${p.name} ${isMe ? "(Ты)" : ""}</div>
+          <div class="slaps-val">${p.score} Slaps</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function startRound(roundIdx) {
+    if (roundIdx >= gameQuestions.length) {
+      endGame();
+      return;
+    }
+
+    currentRound = roundIdx;
+    roundTransitionScheduled = false;
+    players.forEach(p => { p.roundDone = false; p.roundInfo = null; });
+    renderScoreboard();
+
+    document.getElementById('roundLabel').textContent = `Раунд ${currentRound + 1} / ${gameQuestions.length}`;
+    document.getElementById('questionLabel').textContent = gameQuestions[currentRound].q;
+
+    const input = document.getElementById('answerInput');
+    input.value = "";
+    input.disabled = false;
+    document.getElementById('submitBtn').disabled = false;
+    document.getElementById('suggestionsBox').style.display = 'none';
+
+    const fb = document.getElementById('feedbackBox');
+    fb.className = 'feedback';
+    fb.innerHTML = '';
+
+    input.focus();
+
+    timeLeft = 15;
+    updateTimerDisplay();
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      updateTimerDisplay();
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        const me = players.find(p => p.id === myPeerId);
+        if (me && !me.roundDone) {
+          finishMyRound({ answer: "Не успел", percent: 100, earned: 0 });
+        }
+      }
+    }, 1000);
+  }
+
+  function updateTimerDisplay() {
+    const el = document.getElementById('timerLabel');
+    el.textContent = timeLeft + "с";
+    if (timeLeft <= 5) el.classList.add('danger');
+    else el.classList.remove('danger');
+  }
+
+  function submitAnswer() {
+    const me = players.find(p => p.id === myPeerId);
+    if (!me || me.roundDone) return;
+
+    const input = document.getElementById('answerInput');
+    const guess = input.value.trim().toLowerCase();
+    if (!guess) return;
+
+    document.getElementById('suggestionsBox').style.display = 'none';
+    const validList = gameQuestions[currentRound].answers;
+    const match = validList.find(a => a.name.toLowerCase() === guess);
+
+    if (match) {
+      playSlapSound(true);
+      const earned = Math.round((100 - match.percent) * 10);
+      me.score += earned;
+      finishMyRound({ answer: match.name, percent: match.percent, earned: earned });
+    } else {
+      playSlapSound(false);
+      const fb = document.getElementById('feedbackBox');
+      fb.className = 'feedback error';
+      fb.textContent = "❌ Эта перчатка не подходит под вопрос! Попробуй другую.";
+      input.classList.remove('shake');
+      void input.offsetWidth;
+      input.classList.add('shake');
+      input.value = "";
+      input.focus();
+    }
+  }
+
+  function finishMyRound(info) {
+    const me = players.find(p => p.id === myPeerId);
+    if (!me) return;
+
+    me.roundDone = true;
+    me.roundInfo = info;
+    renderScoreboard();
+
+    document.getElementById('answerInput').disabled = true;
+    document.getElementById('submitBtn').disabled = true;
+
+    const fb = document.getElementById('feedbackBox');
+    if (info.earned > 0) {
+      fb.className = 'feedback success';
+      fb.innerHTML = `✅ <b>${info.answer}</b> (выбрали ${info.percent}% игроков) → <b>+${info.earned} Slaps!</b>`;
+    } else {
+      fb.className = 'feedback error';
+      fb.innerHTML = `⏰ Время вышло! <b>+0 Slaps</b>`;
+    }
+
+    if (!isMultiplayer) {
+      clearInterval(timerInterval);
+      setTimeout(() => startRound(currentRound + 1), 2200);
+    } else {
+      if (!players.every(p => p.roundDone)) {
+        fb.innerHTML += `<br><span style="font-size:0.9rem; color:#93c5fd;">⏳ Ждём остальных игроков...</span>`;
+      }
+      sendNetMessage({ type: 'ROUND_RESULT', info: me.roundInfo, totalScore: me.score });
+      checkAllPlayersFinishedRound();
+    }
+  }
+
+  function checkAllPlayersFinishedRound() {
+    if (!players.every(p => p.roundDone) || roundTransitionScheduled) return;
+    roundTransitionScheduled = true;
+    clearInterval(timerInterval);
+
+    const fb = document.getElementById('feedbackBox');
+    fb.className = 'feedback info';
+    fb.innerHTML = players.map(p => {
+      const ans = p.roundInfo ? p.roundInfo.answer : "—";
+      const pts = p.roundInfo ? p.roundInfo.earned : 0;
+      return `<div style="margin-bottom:4px;"><b>${p.name}:</b> ${ans} (+${pts} Slaps)</div>`;
+    }).join('');
+
+    if (isHost) {
+      setTimeout(() => {
+        broadcastFromHost({ type: 'NEXT_ROUND', round: currentRound + 1 });
+        startRound(currentRound + 1);
+      }, 3200);
+    }
+  }
+
+  function endGame() {
+    clearInterval(timerInterval);
+    showScreen('endScreen');
+    const title = document.getElementById('finalTitle');
+    const stats = document.getElementById('finalStats');
+
+    if (!isMultiplayer) {
+      const me = players[0];
+      title.textContent = "🎉 Отличная игра!";
+      stats.innerHTML = `<div>Твой итоговый результат:</div><div class="big-score">${me.score} Slaps</div>`;
+    } else {
+      const sorted = [...players].sort((a, b) => b.score - a.score);
+      const topScore = sorted[0].score;
+      const me = players.find(p => p.id === myPeerId);
+
+      if (me && me.score === topScore) {
+        title.textContent = "🏆 Ты на 1 месте!";
+      } else {
+        title.textContent = "🏁 Матч завершён!";
+      }
+
+      const medals = ["🥇", "🥈", "🥉"];
+      stats.innerHTML = sorted.map((p, idx) => `
+        <div class="rank-row">
+          <span>${medals[idx] || "•"} <b>${p.name}</b> ${p.id === myPeerId ? "(Ты)" : ""}</span>
+          <span style="color:var(--accent); font-weight:800;">${p.score} Slaps</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  function cleanupNetwork() {
+    hostConnections.forEach(c => { try { c.close(); } catch (e) {} });
+    hostConnections = [];
+    if (guestConnection) { try { guestConnection.close(); } catch (e) {} guestConnection = null; }
+    if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+  }
+
+  function backToMenu() {
+    clearInterval(timerInterval);
+    cleanupNetwork();
+    showScreen('menuScreen');
+  }
+
+  // --- АВТОПОДСКАЗКИ ПРИ ВВОДЕ ---
+  const answerInput = document.getElementById('answerInput');
+  const suggestionsBox = document.getElementById('suggestionsBox');
+
+  answerInput.addEventListener('input', () => {
+    const val = answerInput.value.trim().toLowerCase();
+    suggestionsBox.innerHTML = '';
+    if (!val) {
+      suggestionsBox.style.display = 'none';
+      return;
+    }
+
+    const matches = ALL_GLOVES.filter(g => g.toLowerCase().includes(val)).slice(0, 6);
+    if (matches.length === 0) {
+      suggestionsBox.style.display = 'none';
+      return;
+    }
+
+    matches.forEach(glove => {
+      const div = document.createElement('div');
+      div.className = 'suggestion-item';
+      div.textContent = glove;
+      div.onclick = () => {
+        answerInput.value = glove;
+        suggestionsBox.style.display = 'none';
+        answerInput.focus();
+      };
+      suggestionsBox.appendChild(div);
+    });
+    suggestionsBox.style.display = 'block';
+  });
+
+  answerInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      submitAnswer();
+    }
+  });
+</script>
+</body>
+</html>
