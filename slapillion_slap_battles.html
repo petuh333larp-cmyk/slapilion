@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slapillion — Викторина по Slap Battles</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* Основные шрифты и яркая мультяшная палитра в духе Roblox / Slap Battles */
+    :root {
+      --sky-1: #0ea5e9;
+      --sky-2: #0284c7;
+      --sky-3: #0369a1;
+      --gold: #facc15;
+      --gold-dark: #ca8a04;
+      --arena-green: #22c55e;
+      --arena-dark: #15803d;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 20% 20%, #38bdf8 0%, #0284c7 45%, #0c4a6e 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #f8fafc;
+    }
+
+    .font-game {
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      letter-spacing: 0.02em;
+    }
+
+    /* Мультяшные 3D-кнопки */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.25);
+    }
+    .btn-3d:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    .btn-3d:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Стеклянные игровые панели */
+    .game-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    /* Анимация плавающей перчатки на фоне */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0) rotate(-6deg); }
+      50% { transform: translateY(-14px) rotate(6deg); }
+    }
+    .float-slow {
+      animation: floatSlow 4.5s ease-in-out infinite;
+    }
+
+    /* Тряска при ошибке / взрыве */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-1deg); }
+      40% { transform: translateX(8px) rotate(1deg); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    /* Пульсация бомбы */
+    @keyframes bombPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.6)); }
+      50% { transform: scale(1.1); filter: drop-shadow(0 0 24px rgba(239, 68, 68, 0.95)); }
+    }
+    .bomb-pulse {
+      animation: bombPulse 0.6s ease-in-out infinite;
+    }
+
+    /* Появление карточек */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .pop-in {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Полёт перчатки в прогрессе */
+    .glove-runner {
+      transition: left 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Полосы арены */
+    .arena-track {
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255,255,255,0.08) 0px,
+        rgba(255,255,255,0.08) 12px,
+        transparent 12px,
+        transparent 24px
+      );
+    }
+
+    /* Кастомный скроллбар для автодополнения */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(250, 204, 21, 0.65); border-radius: 99px; }
+
+    /* Декоративные облака */
+    .cloud {
+      position: fixed;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 0;
+    }
+  </style>
+</head>
+<body class="relative antialiased selection:bg-yellow-400 selection:text-slate-900">
+
+  <!-- Декоративный фон арены -->
+  <div class="cloud w-64 h-20 top-12 -left-16 blur-sm"></div>
+  <div class="cloud w-80 h-24 top-32 -right-20 blur-sm"></div>
+  <div class="cloud w-56 h-16 bottom-24 left-10 blur-sm"></div>
+
+  <!-- Всплывающее уведомление (тост) вместо alert() -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl font-bold text-sm shadow-2xl border-2 border-white/30 transition-all"></div>
+
+  <!-- Главный контейнер -->
+  <div class="relative z-10 max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 min-h-screen flex flex-col">
+
+    <!-- Верхняя шапка -->
+    <header class="flex items-center justify-between gap-2 mb-5">
+      <button onclick="showScreen('home')" class="flex items-center gap-2.5 group text-left">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-yellow-300 to-amber-500 border-2 border-yellow-100 flex items-center justify-center text-2xl sm:text-3xl shadow-lg group-hover:scale-105 transition">
+          🧤
+        </div>
+        <div>
+          <h1 class="font-game text-2xl sm:text-3xl font-bold leading-none text-white drop-shadow">
+            SLAP<span class="text-yellow-300">ILLION</span>
+          </h1>
+          <p class="text-[11px] sm:text-xs text-sky-100/80 font-semibold tracking-wide">SLAP BATTLES ВИКТОРИНА</p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <!-- Имя игрока / статистика -->
+        <button onclick="openProfileModal()" class="px-3 py-2 rounded-xl bg-slate-900/60 hover:bg-slate-900/80 border border-white/20 flex items-center gap-2 text-xs sm:text-sm font-bold transition">
+          <span class="text-yellow-300">🔥 <span id="headerStreak">0</span></span>
+          <span class="hidden sm:inline text-white/40">|</span>
+          <span class="hidden sm:inline text-sky-200 truncate max-w-[110px]" id="headerName">Игрок</span>
+          <span class="text-base">⚙️</span>
+        </button>
+        <!-- Звук -->
+        <button onclick="toggleSound()" id="soundBtn" title="Звук" class="w-10 h-10 rounded-xl bg-slate-900/60 hover:bg-slate-900/80 border border-white/20 flex items-center justify-center text-lg transition">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================== ЭКРАН 1: ГЛАВНОЕ МЕНЮ ===================== -->
+    <main id="screen-home" class="flex-1 flex flex-col justify-center gap-5 pop-in">
+      <div class="game-card rounded-3xl p-5 sm:p-8 text-center relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 text-8xl opacity-15 pointer-events-none select-none float-slow">✋</div>
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-yellow-400/20 border border-yellow-300/40 text-yellow-200 text-xs font-bold mb-3">
+          <span>✨</span> База: <span id="dbCountBadge">110+</span> перчаток Slap Battles
+        </div>
+        <h2 class="font-game text-3xl sm:text-5xl font-bold text-white drop-shadow mb-3">
+          Назови самую <span class="text-yellow-300">редкую</span> перчатку!
+        </h2>
+        <p class="text-sky-100/90 text-sm sm:text-base max-w-xl mx-auto mb-6 leading-relaxed">
+          Вспоминай перчатки из <b>Roblox Slap Battles</b> на русском или английском. Чем очевиднее ответ — тем меньше блоков пролетит цель. Найди <b>«One in a Slapillion»</b> и дойди до <b>128 блоков</b>!
+        </p>
+
+        <!-- Кнопки режимов -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-2xl mx-auto">
+          <button onclick="startDailyGame()" class="btn-3d rounded-2xl p-4 bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-game text-left border-2 border-yellow-100">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-2xl">📅</span>
+              <span id="dailyDoneBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">ПРОЙДЕНО</span>
+            </div>
+            <div class="text-lg font-bold leading-tight">Ежедневный слэп</div>
+            <div class="text-xs font-semibold text-amber-950/80 mt-0.5">7 раундов • цель 128</div>
+          </button>
+
+          <button onclick="startUnlimitedGame()" class="btn-3d rounded-2xl p-4 bg-gradient-to-b from-emerald-400 to-green-600 text-white font-game text-left border-2 border-emerald-200">
+            <div class="text-2xl mb-1">♾️</div>
+            <div class="text-lg font-bold leading-tight">Безлимит</div>
+            <div class="text-xs font-semibold text-emerald-100/90 mt-0.5">Бесконечные категории</div>
+          </button>
+
+          <button onclick="showScreen('multiplayer')" class="btn-3d rounded-2xl p-4 bg-gradient-to-b from-rose-500 to-red-700 text-white font-game text-left border-2 border-rose-300">
+            <div class="text-2xl mb-1">💣</div>
+            <div class="text-lg font-bold leading-tight">Мультиплеер</div>
+            <div class="text-xs font-semibold text-rose-100/90 mt-0.5">Бомба-режим онлайн</div>
+          </button>
+        </div>
+
+        <!-- Настройки хардкора и мини-статистика -->
+        <div class="mt-6 pt-5 border-t border-white/15 flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm">
+          <label class="flex items-center gap-2 cursor-pointer select-none bg-slate-900/50 px-3 py-1.5 rounded-xl border border-white/10">
+            <input type="checkbox" id="autocompleteToggle" checked onchange="toggleAutocompleteSetting()" class="w-4 h-4 accent-yellow-400 rounded">
+            <span>Автоподсказка при вводе</span>
+          </label>
+          <div class="bg-slate-900/50 px-3 py-1.5 rounded-xl border border-white/10">
+            🏆 Рекорд: <b class="text-yellow-300" id="homeBestScore">0</b>
+          </div>
+          <div class="bg-slate-900/50 px-3 py-1.5 rounded-xl border border-white/10">
+            🧤 Открыто: <b class="text-emerald-300" id="homeCollected">0</b>/<span id="homeTotalGloves">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Мини-подсказка по редкости -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center text-xs">
+        <div class="game-card rounded-2xl p-3">
+          <div class="text-slate-300 font-bold">Обычная</div>
+          <div class="text-sky-200 mt-0.5">3–8 блоков</div>
+        </div>
+        <div class="game-card rounded-2xl p-3">
+          <div class="text-emerald-300 font-bold">Редкая</div>
+          <div class="text-sky-200 mt-0.5">9–16 блоков</div>
+        </div>
+        <div class="game-card rounded-2xl p-3">
+          <div class="text-purple-300 font-bold">Эпик</div>
+          <div class="text-sky-200 mt-0.5">17–23 блока</div>
+        </div>
+        <div class="game-card rounded-2xl p-3 border-yellow-400/50">
+          <div class="text-yellow-300 font-bold">Slapillion!</div>
+          <div class="text-yellow-100 mt-0.5">24–30 блоков</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ===================== ЭКРАН 2: ОДИНОЧНАЯ ИГРА (DAILY / UNLIMITED) ===================== -->
+    <section id="screen-game" class="hidden flex-1 flex flex-col gap-4 pop-in">
+      <!-- Верхняя панель раунда -->
+      <div class="game-card rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="confirmExitGame()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition">← Выход</button>
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-sky-200 font-bold" id="gameModeLabel">Ежедневный слэп</div>
+            <div class="font-game text-lg font-bold text-white" id="roundCounter">Раунд 1 / 7</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="text-right">
+            <div class="text-[11px] uppercase tracking-wider text-sky-200 font-bold">Пройдено</div>
+            <div class="font-game text-xl font-bold text-yellow-300"><span id="scoreDisplay">0</span> <span class="text-xs text-white/70" id="goalDisplay">/ 128</span></div>
+          </div>
+          <!-- Таймер -->
+          <div id="timerBox" class="w-14 h-14 rounded-2xl bg-slate-900 border-2 border-yellow-300 flex flex-col items-center justify-center shadow-lg">
+            <span class="font-game text-2xl font-bold leading-none text-yellow-300" id="timerValue">20</span>
+            <span class="text-[9px] font-bold text-white/60 uppercase">сек</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Полоса прогресса арены (до 128 блоков) -->
+      <div class="game-card rounded-2xl p-3.5">
+        <div class="flex justify-between text-[11px] font-bold text-sky-200 mb-1.5 px-1">
+          <span>🏝️ Старт арены (0)</span>
+          <span id="progressPercent">0%</span>
+          <span>👑 Финиш (128)</span>
+        </div>
+        <div class="relative h-7 rounded-full bg-slate-950/80 border border-white/15 overflow-hidden arena-track">
+          <div id="progressBarFill" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-yellow-300 transition-all duration-700" style="width: 0%"></div>
+          <div id="gloveRunner" class="glove-runner absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-xl drop-shadow" style="left: 4%">🧤</div>
+        </div>
+      </div>
+
+      <!-- Карточка задания -->
+      <div class="game-card rounded-3xl p-5 sm:p-7 text-center relative">
+        <div class="inline-block px-3 py-1 rounded-full bg-sky-500/25 border border-sky-300/40 text-sky-200 text-xs font-bold mb-3">
+          НАЗОВИ ПЕРЧАТКУ, КОТОРАЯ...
+        </div>
+        <h2 id="promptText" class="font-game text-2xl sm:text-4xl font-bold text-white drop-shadow mb-2">
+          Загрузка задания...
+        </h2>
+        <p id="promptHint" class="text-xs sm:text-sm text-sky-200/80 mb-5">
+          Чем реже перчатка — тем дальше она улетит!
+        </p>
+
+        <!-- Поле ввода + автоподсказка -->
+        <form id="answerForm" onsubmit="submitSingleAnswer(event)" class="max-w-lg mx-auto relative">
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="answerInput"
+              autocomplete="off"
+              placeholder="Введи название (напр. Bob, Дефолт, Оверкилл...)"
+              class="flex-1 px-4 py-3.5 rounded-2xl bg-slate-950/80 border-2 border-white/25 focus:border-yellow-300 focus:outline-none text-white placeholder:text-slate-400 font-semibold text-base"
+            >
+            <button type="submit" id="submitBtn" class="btn-3d px-5 py-3.5 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-game font-bold text-base border-2 border-yellow-100 whitespace-nowrap">
+              СЛЭП! ✋
+            </button>
+          </div>
+          <!-- Выпадающий список подсказок -->
+          <div id="autocompleteList" class="hidden absolute left-0 right-0 mt-2 max-h-56 overflow-y-auto rounded-2xl bg-slate-950/95 border-2 border-white/20 shadow-2xl z-30 text-left divide-y divide-white/10"></div>
+        </form>
+
+        <!-- Кнопка пропуска (на случай тупика) -->
+        <div class="mt-3">
+          <button onclick="skipRound()" id="skipBtn" class="text-xs text-sky-200/70 hover:text-white underline transition">
+            Пропустить раунд (0 блоков)
+          </button>
+        </div>
+
+        <!-- Результат раунда -->
+        <div id="roundFeedback" class="hidden mt-5 p-4 rounded-2xl border-2 text-left pop-in"></div>
+        <button id="nextRoundBtn" onclick="goNextRound()" class="hidden btn-3d mt-4 px-7 py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-game font-bold text-lg border-2 border-emerald-200">
+          Следующий раунд →
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================== ЭКРАН 3: ИТОГИ ОДИНОЧНОЙ ИГРЫ ===================== -->
+    <section id="screen-results" class="hidden flex-1 flex flex-col gap-4 pop-in">
+      <div class="game-card rounded-3xl p-5 sm:p-8 text-center">
+        <div class="text-5xl mb-2" id="resultEmoji">🏆</div>
+        <h2 class="font-game text-3xl sm:text-4xl font-bold text-white mb-1" id="resultTitle">Отличный слэп!</h2>
+        <p class="text-sky-200 text-sm mb-4" id="resultSubtitle">Ты дошёл до конца арены!</p>
+
+        <div class="inline-flex items-baseline gap-2 px-6 py-3 rounded-2xl bg-slate-950/70 border-2 border-yellow-300/60 mb-6">
+          <span class="font-game text-4xl sm:text-5xl font-bold text-yellow-300" id="finalScore">0</span>
+          <span class="text-sm font-bold text-white/70">/ 128 блоков</span>
+        </div>
+
+        <!-- Список всех раундов -->
+        <div id="roundsSummaryList" class="space-y-2 text-left max-w-2xl mx-auto mb-6 max-h-80 overflow-y-auto pr-1"></div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="shareResult()" class="btn-3d px-6 py-3 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-game font-bold border-2 border-yellow-100">
+            📋 Поделиться результатом
+          </button>
+          <button onclick="startUnlimitedGame()" class="btn-3d px-6 py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-game font-bold border-2 border-emerald-200">
+            ♾️ Играть Безлимит
+          </button>
+          <button onclick="showScreen('home')" class="btn-3d px-6 py-3 rounded-2xl bg-slate-700 text-white font-game font-bold border-2 border-slate-500">
+            🏠 В меню
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ЭКРАН 4: МУЛЬТИПЛЕЕР (БОМБА) ===================== -->
+    <section id="screen-multiplayer" class="hidden flex-1 flex flex-col gap-4 pop-in">
+      <!-- Меню входа / создания комнаты -->
+      <div id="mp-menu" class="game-card rounded-3xl p-5 sm:p-8 text-center">
+        <div class="flex items-center justify-between mb-4">
+          <button onclick="showScreen('home')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">← В меню</button>
+          <span id="mpAuthStatus" class="text-xs px-3 py-1 rounded-full bg-slate-900/70 text-sky-200 border border-white/15">⏳ Подключение...</span>
+        </div>
+
+        <div class="text-5xl mb-2 bomb-pulse inline-block">💣</div>
+        <h2 class="font-game text-3xl sm:text-4xl font-bold text-white mb-2">Битва перчаток (Бомба)</h2>
+        <p class="text-sky-100/85 text-sm max-w-lg mx-auto mb-6">
+          Называй подходящие перчатки по очереди, пока таймер-бомба не взорвался! Повторять уже названные нельзя. У каждого по 3 ❤️ — побеждает последний выживший!
+        </p>
+
+        <div class="max-w-sm mx-auto space-y-4">
+          <div class="text-left">
+            <label class="text-xs font-bold text-sky-200 uppercase tracking-wider ml-1">Твоё имя в комнате</label>
+            <input type="text" id="mpPlayerName" maxlength="16" placeholder="Например: ProSlapper" class="w-full mt-1 px-4 py-3 rounded-2xl bg-slate-950/80 border-2 border-white/25 focus:border-yellow-300 focus:outline-none font-bold text-white">
+          </div>
+
+          <button onclick="createMultiplayerRoom()" id="createRoomBtn" class="w-full btn-3d py-3.5 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-game font-bold text-lg border-2 border-yellow-100">
+            ➕ Создать комнату
+          </button>
+
+          <div class="flex items-center gap-2 text-xs text-white/50 font-bold">
+            <div class="h-px flex-1 bg-white/15"></div>
+            <span>ИЛИ ВОЙТИ ПО КОДУ</span>
+            <div class="h-px flex-1 bg-white/15"></div>
+          </div>
+
+          <div class="flex gap-2">
+            <input type="text" id="mpJoinCode" maxlength="6" placeholder="КОД" class="flex-1 px-4 py-3 rounded-2xl bg-slate-950/80 border-2 border-white/25 focus:border-yellow-300 focus:outline-none font-game font-bold text-center tracking-widest uppercase text-white">
+            <button onclick="joinMultiplayerRoom()" id="joinRoomBtn" class="btn-3d px-6 py-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 text-white font-game font-bold border-2 border-sky-200">
+              Войти
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Лобби комнаты -->
+      <div id="mp-lobby" class="hidden game-card rounded-3xl p-5 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-white/15">
+          <div>
+            <div class="text-xs text-sky-200 font-bold uppercase">Код комнаты</div>
+            <div class="flex items-center gap-2">
+              <span id="lobbyRoomCode" class="font-game text-3xl font-bold text-yellow-300 tracking-widest">------</span>
+              <button onclick="copyRoomCode()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">📋 Копировать</button>
+            </div>
+          </div>
+          <button onclick="leaveMultiplayerRoom()" class="px-3.5 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-xs font-bold text-rose-100">
+            Выйти из комнаты
+          </button>
+        </div>
+
+        <div class="mb-5">
+          <div class="text-xs font-bold text-sky-200 uppercase mb-2.5">Игроки в комнате (<span id="lobbyPlayerCount">0</span>)</div>
+          <div id="lobbyPlayersList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <div class="flex flex-wrap gap-3 justify-center">
+          <button onclick="toggleReady()" id="readyBtn" class="btn-3d px-6 py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-game font-bold border-2 border-emerald-200">
+            ✅ Готов
+          </button>
+          <button onclick="hostStartGame()" id="hostStartBtn" class="hidden btn-3d px-6 py-3 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-game font-bold border-2 border-yellow-100">
+            🚀 Начать игру
+          </button>
+        </div>
+        <p id="lobbyWaitText" class="text-center text-xs text-sky-200/75 mt-3">Ожидаем, пока хост начнёт раунд...</p>
+      </div>
+
+      <!-- Активный матч-бомба -->
+      <div id="mp-game" class="hidden flex flex-col gap-4">
+        <div class="game-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button onclick="leaveMultiplayerRoom()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">← Выйти</button>
+            <div>
+              <div class="text-[11px] uppercase text-sky-200 font-bold">Комната <span id="gameRoomCode">----</span></div>
+              <div class="font-game text-base font-bold text-white" id="mpTurnBanner">Ход игрока...</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-950/80 border-2 border-rose-500/70 rounded-2xl px-4 py-2">
+            <span class="text-2xl bomb-pulse">💣</span>
+            <span id="mpBombTimer" class="font-game text-2xl font-bold text-rose-400">--</span>
+          </div>
+        </div>
+
+        <!-- Список игроков и жизней -->
+        <div id="mpPlayersArena" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+        <!-- Карточка задания в мультиплеере -->
+        <div class="game-card rounded-3xl p-5 sm:p-6 text-center">
+          <div class="inline-block px-3 py-1 rounded-full bg-rose-500/25 border border-rose-400/40 text-rose-200 text-xs font-bold mb-2">
+            НАЗОВИ ПЕРЧАТКУ, КОТОРАЯ...
+          </div>
+          <h3 id="mpPromptText" class="font-game text-2xl sm:text-3xl font-bold text-white mb-4">...</h3>
+
+          <form onsubmit="submitMultiplayerAnswer(event)" class="max-w-lg mx-auto relative">
+            <div class="flex gap-2">
+              <input
+                type="text"
+                id="mpAnswerInput"
+                autocomplete="off"
+                placeholder="Твой ответ..."
+                class="flex-1 px-4 py-3 rounded-2xl bg-slate-950/80 border-2 border-white/25 focus:border-yellow-300 focus:outline-none text-white font-semibold"
+              >
+              <button type="submit" id="mpSubmitBtn" class="btn-3d px-5 py-3 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-game font-bold border-2 border-yellow-100">
+                ПЕРЕДАТЬ!
+              </button>
+            </div>
+            <div id="mpAutocompleteList" class="hidden absolute left-0 right-0 mt-2 max-h-48 overflow-y-auto rounded-2xl bg-slate-950/95 border-2 border-white/20 shadow-2xl z-30 text-left divide-y divide-white/10"></div>
+          </form>
+
+          <!-- Последние события и использованные перчатки -->
+          <div id="mpLastEvent" class="mt-4 text-sm font-bold text-yellow-200 min-h-[24px]"></div>
+          <div class="mt-3 pt-3 border-t border-white/10 flex flex-wrap justify-center gap-1.5" id="mpUsedGloves"></div>
+        </div>
+      </div>
+
+      <!-- Экран победителя в мультиплеере -->
+      <div id="mp-finished" class="hidden game-card rounded-3xl p-6 text-center">
+        <div class="text-6xl mb-2">👑</div>
+        <h3 class="font-game text-3xl font-bold text-yellow-300 mb-1" id="mpWinnerName">Победитель!</h3>
+        <p class="text-sky-200 text-sm mb-6">Последний выживший на арене Slapillion!</p>
+        <div class="flex justify-center gap-3">
+          <button onclick="hostStartGame()" id="mpRematchBtn" class="hidden btn-3d px-6 py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-game font-bold border-2 border-emerald-200">
+            🔄 Реванш
+          </button>
+          <button onclick="leaveMultiplayerRoom()" class="btn-3d px-6 py-3 rounded-2xl bg-slate-700 text-white font-game font-bold border-2 border-slate-500">
+            ← К комнатам
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Футер -->
+    <footer class="mt-auto pt-6 pb-2 text-center text-[11px] text-sky-100/60">
+      Slapillion — фанатская викторина по Roblox Slap Battles. Не связана с разработчиками игры.
+    </footer>
+  </div>
+
+  <!-- Модальное окно профиля -->
+  <div id="profileModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="game-card rounded-3xl p-6 max-w-sm w-full pop-in">
+      <h3 class="font-game text-2xl font-bold text-white mb-4">Профиль игрока</h3>
+      <label class="text-xs font-bold text-sky-200 uppercase">Отображаемое имя</label>
+      <input type="text" id="profileNameInput" maxlength="16" class="w-full mt-1 mb-4 px-4 py-2.5 rounded-xl bg-slate-950/80 border-2 border-white/20 focus:border-yellow-300 focus:outline-none font-bold text-white">
+
+      <div class="grid grid-cols-2 gap-2.5 mb-5 text-center text-xs">
+        <div class="bg-slate-900/70 rounded-xl p-3 border border-white/10">
+          <div class="text-sky-200">Серия (стрик)</div>
+          <div class="font-game text-xl text-yellow-300 mt-0.5" id="modalStreak">0</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-xl p-3 border border-white/10">
+          <div class="text-sky-200">Лучший счёт</div>
+          <div class="font-game text-xl text-emerald-300 mt-0.5" id="modalBest">0</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="saveProfile()" class="flex-1 btn-3d py-2.5 rounded-xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-game font-bold border-2 border-yellow-100">Сохранить</button>
+        <button onclick="closeProfileModal()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. БАЗА ДАННЫХ ПЕРЧАТОК SLAP BATTLES (105+ перчаток)
+    // =========================================================================
+    // Поля:
+    // en: английское название
+    // ru: популярное русское название / транслит
+    // aliases: массив дополнительных вариантов написания
+    // type: 'slaps' | 'badge' | 'gamepass' | 'special' | 'event'
+    // slaps: цена в слэпах (если type === 'slaps')
+    // abilityType: 'active' | 'passive' | 'none'
+    // rarity: 1..100 (чем выше — тем реже и тем больше блоков даёт!)
+    // tags: свойства для генерации заданий
+    const GLOVES = [
+      // --- Базовые и популярные (низкая редкость) ---
+      { en: "Default", ru: "Дефолт", aliases: ["дефолтная", "стандарт", "обычная"], type: "slaps", slaps: 0, abilityType: "active", rarity: 5, tags: ["mobility", "e_ability", "under_1k", "classic", "white"] },
+      { en: "Dual", ru: "Дуал", aliases: ["двойная", "дуалы"], type: "slaps", slaps: 15, abilityType: "passive", rarity: 12, tags: ["under_1k", "classic"] },
+      { en: "Diamond", ru: "Алмаз", aliases: ["даймонд", "алмазная", "камень"], type: "slaps", slaps: 45, abilityType: "active", rarity: 10, tags: ["e_ability", "under_1k", "defense", "immune", "blue"] },
+      { en: "ZZZZZZZ", ru: "Ззз", aliases: ["сон", "спящая", "зет", "zzz"], type: "slaps", slaps: 70, abilityType: "active", rarity: 11, tags: ["e_ability", "under_1k", "immune"] },
+      { en: "Extended", ru: "Экстендед", aliases: ["длинная", "удлиненная", "удлинённая"], type: "slaps", slaps: 105, abilityType: "passive", rarity: 14, tags: ["under_1k", "knockback", "classic"] },
+      { en: "Brick", ru: "Кирпич", aliases: ["брик", "лего"], type: "slaps", slaps: 150, abilityType: "active", rarity: 18, tags: ["e_ability", "under_1k", "spawner", "red"] },
+      { en: "Snow", ru: "Снег", aliases: ["сноу", "снежная"], type: "slaps", slaps: 195, abilityType: "passive", rarity: 20, tags: ["under_1k", "freeze", "white"] },
+      { en: "Pull", ru: "Пулл", aliases: ["притяжение", "тяга"], type: "slaps", slaps: 265, abilityType: "passive", rarity: 25, tags: ["under_1k", "knockback"] },
+      { en: "Flash", ru: "Флэш", aliases: ["вспышка", "флеш"], type: "slaps", slaps: 325, abilityType: "active", rarity: 22, tags: ["e_ability", "under_1k", "mobility"] },
+      { en: "Spring", ru: "Пружина", aliases: ["спринг"], type: "slaps", slaps: 425, abilityType: "passive", rarity: 26, tags: ["under_1k", "mobility", "knockback"] },
+      { en: "Swapper", ru: "Сваппер", aliases: ["свап", "обмен"], type: "slaps", slaps: 495, abilityType: "active", rarity: 28, tags: ["e_ability", "under_1k", "mobility"] },
+      { en: "Bull", ru: "Бык", aliases: ["булл"], type: "slaps", slaps: 575, abilityType: "passive", rarity: 30, tags: ["under_1k", "knockback", "red"] },
+      { en: "Dice", ru: "Кубик", aliases: ["дайс", "кость"], type: "slaps", slaps: 635, abilityType: "passive", rarity: 32, tags: ["under_1k", "rng"] },
+      { en: "Ghost", ru: "Призрак", aliases: ["гост", "невидимка"], type: "slaps", slaps: 666, abilityType: "active", rarity: 24, tags: ["e_ability", "under_1k", "invis", "white"] },
+      { en: "Thanos", ru: "Танос", aliases: ["перчатка таноса"], type: "slaps", slaps: 777, abilityType: "active", rarity: 34, tags: ["e_ability", "under_1k", "mobility", "purple"] },
+      { en: "Stun", ru: "Стан", aliases: ["оглушение"], type: "slaps", slaps: 875, abilityType: "active", rarity: 30, tags: ["e_ability", "under_1k", "freeze"] },
+      { en: "Fort", ru: "Форт", aliases: ["стена"], type: "slaps", slaps: 950, abilityType: "active", rarity: 38, tags: ["e_ability", "under_1k", "spawner", "defense"] },
+      { en: "Magnet", ru: "Магнит", aliases: ["магнет"], type: "slaps", slaps: 1050, abilityType: "active", rarity: 35, tags: ["e_ability", "mobility"] },
+      { en: "Pusher", ru: "Пушер", aliases: ["стена"], type: "slaps", slaps: 1125, abilityType: "active", rarity: 36, tags: ["e_ability", "spawner", "knockback"] },
+      { en: "Anchor", ru: "Якорь", aliases: ["анкор"], type: "slaps", slaps: 1200, abilityType: "passive", rarity: 44, tags: ["defense", "immune"] },
+      { en: "Space", ru: "Космос", aliases: ["спейс", "гравитация"], type: "slaps", slaps: 1325, abilityType: "active", rarity: 33, tags: ["e_ability", "mobility", "purple"] },
+      { en: "Boomerang", ru: "Бумеранг", aliases: [], type: "slaps", slaps: 1450, abilityType: "passive", rarity: 48, tags: ["knockback"] },
+      { en: "Speedrun", ru: "Спидран", aliases: ["спид", "быстрая"], type: "slaps", slaps: 1550, abilityType: "passive", rarity: 29, tags: ["mobility"] },
+      { en: "Mail", ru: "Почта", aliases: ["мейл"], type: "slaps", slaps: 1650, abilityType: "passive", rarity: 52, tags: ["freeze"] },
+      { en: "T H I C K", ru: "Тик", aliases: ["thick", "толстая", "жирная"], type: "slaps", slaps: 1850, abilityType: "passive", rarity: 38, tags: ["knockback"] },
+      { en: "Golden", ru: "Золотая", aliases: ["голден", "золото"], type: "slaps", slaps: 2250, abilityType: "active", rarity: 40, tags: ["e_ability", "immune", "gold"] },
+      { en: "Squid", ru: "Кальмар", aliases: ["сквид", "чернила"], type: "slaps", slaps: 2650, abilityType: "passive", rarity: 42, tags: ["freeze"] },
+      { en: "Cheeky", ru: "Чики", aliases: ["сфера", "шар"], type: "slaps", slaps: 2900, abilityType: "active", rarity: 50, tags: ["e_ability", "mobility"] },
+      { en: "Reaper", ru: "Жнец", aliases: ["рипер", "коса"], type: "slaps", slaps: 3250, abilityType: "passive", rarity: 22, tags: ["oneshot", "black", "bob_lore"] },
+      { en: "Replica", ru: "Реплика", aliases: ["клон"], type: "slaps", slaps: 4000, abilityType: "active", rarity: 27, tags: ["e_ability", "spawner", "bob_lore"] },
+      { en: "Defense", ru: "Защита", aliases: ["дефенс"], type: "slaps", slaps: 4500, abilityType: "active", rarity: 55, tags: ["e_ability", "spawner", "defense", "immune"] },
+      { en: "Killstreak", ru: "Киллстрик", aliases: ["килстрик", "серия убийств"], type: "slaps", slaps: 5000, abilityType: "passive", rarity: 15, tags: ["oneshot", "red", "black"] },
+      { en: "Reverse", ru: "Реверс", aliases: ["обратка", "отражение"], type: "slaps", slaps: 5500, abilityType: "active", rarity: 23, tags: ["e_ability", "immune", "defense"] },
+      { en: "Shukuchi", ru: "Шукучи", aliases: ["телепорт"], type: "slaps", slaps: 6000, abilityType: "active", rarity: 46, tags: ["e_ability", "mobility"] },
+      { en: "Duelist", ru: "Дуэлянт", aliases: ["арена"], type: "slaps", slaps: 6500, abilityType: "active", rarity: 58, tags: ["e_ability", "spawner"] },
+      { en: "woah", ru: "Воа", aliases: ["шок"], type: "slaps", slaps: 7000, abilityType: "active", rarity: 54, tags: ["e_ability", "knockback"] },
+      { en: "Ice", ru: "Лёд", aliases: ["лед", "айс"], type: "slaps", slaps: 7500, abilityType: "passive", rarity: 35, tags: ["freeze", "blue"] },
+      { en: "Gummy", ru: "Гамми", aliases: ["жвачка", "мармелад"], type: "slaps", slaps: 8000, abilityType: "passive", rarity: 56, tags: ["knockback", "mobility"] },
+      { en: "Adios", ru: "Адиос", aliases: ["пока"], type: "slaps", slaps: 8500, abilityType: "active", rarity: 48, tags: ["e_ability", "invis", "mobility"] },
+      { en: "Blocked", ru: "Блокед", aliases: ["блок"], type: "slaps", slaps: 9000, abilityType: "passive", rarity: 60, tags: ["defense"] },
+      { en: "Engineer", ru: "Инженер", aliases: ["турель", "енгинир"], type: "slaps", slaps: 9500, abilityType: "active", rarity: 44, tags: ["e_ability", "spawner"] },
+      { en: "Rocky", ru: "Роки", aliases: ["камень", "скала"], type: "slaps", slaps: 10000, abilityType: "active", rarity: 41, tags: ["e_ability", "spawner", "freeze"] },
+      { en: "Coil", ru: "Коил", aliases: ["спираль"], type: "slaps", slaps: 10500, abilityType: "active", rarity: 57, tags: ["e_ability", "knockback"] },
+      { en: "Conveyor", ru: "Конвейер", aliases: [], type: "slaps", slaps: 11000, abilityType: "passive", rarity: 62, tags: ["over_10k", "knockback"] },
+      { en: "Balloony", ru: "Шарик", aliases: ["балуни", "воздушный шар"], type: "slaps", slaps: 12000, abilityType: "active", rarity: 53, tags: ["e_ability", "over_10k", "mobility"] },
+      { en: "Phantom", ru: "Фантом", aliases: [], type: "slaps", slaps: 13000, abilityType: "active", rarity: 51, tags: ["e_ability", "over_10k", "invis", "mobility"] },
+      { en: "Wormhole", ru: "Червоточина", aliases: ["вормхол", "портал"], type: "slaps", slaps: 14000, abilityType: "active", rarity: 49, tags: ["e_ability", "over_10k", "spawner", "mobility", "purple"] },
+      { en: "STOP", ru: "Стоп", aliases: ["остановка"], type: "slaps", slaps: 15000, abilityType: "passive", rarity: 59, tags: ["over_10k", "freeze"] },
+      { en: "Track", ru: "Трек", aliases: ["ракета"], type: "slaps", slaps: 16000, abilityType: "active", rarity: 45, tags: ["e_ability", "over_10k", "spawner", "knockback"] },
+      { en: "Tableflip", ru: "Тейблфлип", aliases: ["стол", "переворот стола"], type: "slaps", slaps: 17000, abilityType: "active", rarity: 37, tags: ["e_ability", "over_10k", "spawner", "knockback"] },
+      { en: "Shield", ru: "Щит", aliases: ["шилд"], type: "slaps", slaps: 18000, abilityType: "active", rarity: 55, tags: ["e_ability", "over_10k", "defense", "immune"] },
+      { en: "Booster", ru: "Бустер", aliases: ["ракета"], type: "slaps", slaps: 19000, abilityType: "passive", rarity: 63, tags: ["over_10k", "mobility"] },
+      { en: "Ping Pong", ru: "Пинг-Понг", aliases: ["пинг понг", "мяч"], type: "slaps", slaps: 19500, abilityType: "active", rarity: 43, tags: ["e_ability", "over_10k", "spawner", "knockback"] },
+      { en: "Baller", ru: "Боллер", aliases: ["баскетбол"], type: "slaps", slaps: 20000, abilityType: "active", rarity: 39, tags: ["e_ability", "over_10k", "spawner"] },
+      { en: "Home Run", ru: "Хоумран", aliases: ["бита", "бейсбол"], type: "slaps", slaps: 21000, abilityType: "active", rarity: 42, tags: ["e_ability", "over_10k", "knockback"] },
+      { en: "Whirlwind", ru: "Вихрь", aliases: ["ураган"], type: "slaps", slaps: 22000, abilityType: "active", rarity: 58, tags: ["e_ability", "over_10k", "mobility", "knockback"] },
+      { en: "Slicer", ru: "Слайсер", aliases: ["меч"], type: "slaps", slaps: 23000, abilityType: "active", rarity: 54, tags: ["e_ability", "over_10k", "knockback"] },
+      { en: "Excavator", ru: "Экскаватор", aliases: ["крот"], type: "slaps", slaps: 24000, abilityType: "active", rarity: 61, tags: ["e_ability", "over_10k", "mobility", "immune"] },
+      { en: "Nightmare", ru: "Кошмар", aliases: ["найтмер"], type: "slaps", slaps: 25000, abilityType: "passive", rarity: 47, tags: ["over_10k", "freeze", "black"] },
+      { en: "Thor", ru: "Тор", aliases: ["молот"], type: "slaps", slaps: 26000, abilityType: "active", rarity: 46, tags: ["e_ability", "over_10k", "freeze", "knockback"] },
+      { en: "Cloud", ru: "Облако", aliases: ["клауд"], type: "slaps", slaps: 27000, abilityType: "active", rarity: 48, tags: ["e_ability", "over_10k", "mobility", "spawner", "white"] },
+      { en: "Gravity", ru: "Гравитация", aliases: ["гравити"], type: "slaps", slaps: 28000, abilityType: "active", rarity: 60, tags: ["e_ability", "over_10k", "freeze"] },
+      { en: "Parry", ru: "Парри", aliases: ["парирование"], type: "slaps", slaps: 29000, abilityType: "active", rarity: 40, tags: ["e_ability", "over_10k", "defense", "freeze"] },
+      { en: "Jebaited", ru: "Джебейтед", aliases: ["ловушка"], type: "slaps", slaps: 30000, abilityType: "active", rarity: 52, tags: ["e_ability", "over_10k", "immune"] },
+      { en: "Meteor", ru: "Метеор", aliases: ["метеорит"], type: "slaps", slaps: 32000, abilityType: "active", rarity: 56, tags: ["e_ability", "over_10k", "spawner", "red"] },
+      { en: "Oven", ru: "Духовка", aliases: ["печь"], type: "slaps", slaps: 35000, abilityType: "active", rarity: 64, tags: ["e_ability", "over_10k", "spawner"] },
+      { en: "Guardian Angel", ru: "Ангел Хранитель", aliases: ["ангел", "гардиан"], type: "slaps", slaps: 38000, abilityType: "active", rarity: 49, tags: ["e_ability", "over_10k", "defense", "immune", "gold"] },
+      { en: "Sun", ru: "Солнце", aliases: ["сан"], type: "slaps", slaps: 40000, abilityType: "active", rarity: 53, tags: ["e_ability", "over_10k", "gold", "knockback"] },
+      { en: "Ferryman", ru: "Перевозчик", aliases: ["ферримен"], type: "slaps", slaps: 45000, abilityType: "active", rarity: 68, tags: ["e_ability", "over_10k", "mobility"] },
+      { en: "Error", ru: "Эррор", aliases: ["ошибка"], type: "slaps", slaps: 50000, abilityType: "passive", rarity: 21, tags: ["over_10k", "oneshot", "black", "red"] },
+      { en: "God's Hand", ru: "Рука Бога", aliases: ["годс хэнд", "год хенд", "бог"], type: "slaps", slaps: 55000, abilityType: "active", rarity: 16, tags: ["e_ability", "over_10k", "oneshot", "freeze", "gold", "white"] },
+      { en: "The Flex", ru: "Флекс", aliases: ["зе флекс", "мидас"], type: "slaps", slaps: 100000, abilityType: "passive", rarity: 31, tags: ["over_10k", "oneshot", "gold"] },
+
+      // --- Геймпасс ---
+      { en: "OVERKILL", ru: "Оверкилл", aliases: ["оверкил", "огонь"], type: "gamepass", slaps: 0, abilityType: "passive", rarity: 8, tags: ["oneshot", "red"] },
+      { en: "Custom", ru: "Кастом", aliases: ["кастомная"], type: "gamepass", slaps: 0, abilityType: "active", rarity: 26, tags: ["e_ability", "immune", "defense"] },
+      { en: "Spectator", ru: "Спектатор", aliases: ["наблюдатель"], type: "gamepass", slaps: 0, abilityType: "passive", rarity: 32, tags: ["immune", "invis", "mobility"] },
+      { en: "ULTRA INSTINCT", ru: "Ультра Инстинкт", aliases: ["уи", "уворот"], type: "gamepass", slaps: 0, abilityType: "passive", rarity: 36, tags: ["defense", "immune", "white"] },
+
+      // --- Бейдж-перчатки (высокая и максимальная редкость!) ---
+      { en: "Acrobat", ru: "Акробат", aliases: [], type: "badge", slaps: 0, abilityType: "active", rarity: 44, tags: ["e_ability", "mobility"] },
+      { en: "Plague", ru: "Чума", aliases: ["плейг"], type: "badge", slaps: 0, abilityType: "passive", rarity: 62, tags: ["black"] },
+      { en: "Mitten", ru: "Варежка", aliases: ["миттен", "подарок"], type: "event", slaps: 0, abilityType: "active", rarity: 74, tags: ["e_ability", "spawner", "freeze"] },
+      { en: "Hallow Jack", ru: "Хэллоу Джек", aliases: ["джек", "тыква"], type: "event", slaps: 0, abilityType: "active", rarity: 76, tags: ["e_ability", "spawner", "freeze", "red"] },
+      { en: "Phase", ru: "Фейз", aliases: ["фаза"], type: "badge", slaps: 0, abilityType: "active", rarity: 58, tags: ["e_ability", "invis", "mobility"] },
+      { en: "Warp", ru: "Варп", aliases: ["телепорт"], type: "badge", slaps: 0, abilityType: "active", rarity: 56, tags: ["e_ability", "mobility"] },
+      { en: "Bomb", ru: "Бомба", aliases: ["бомб"], type: "badge", slaps: 0, abilityType: "active", rarity: 60, tags: ["e_ability", "spawner", "knockback"] },
+      { en: "Bubble", ru: "Пузырь", aliases: ["баббл"], type: "badge", slaps: 0, abilityType: "active", rarity: 66, tags: ["e_ability", "freeze", "blue"] },
+      { en: "Jet", ru: "Джет", aliases: ["истребитель", "самолёт"], type: "badge", slaps: 0, abilityType: "active", rarity: 64, tags: ["e_ability", "spawner", "knockback"] },
+      { en: "Shard", ru: "Осколок", aliases: ["шард"], type: "badge", slaps: 0, abilityType: "active", rarity: 63, tags: ["e_ability", "freeze", "blue"] },
+      { en: "Potato", ru: "Картошка", aliases: ["потейто", "горячая картошка"], type: "badge", slaps: 0, abilityType: "passive", rarity: 69, tags: ["oneshot"] },
+      { en: "CULT", ru: "Культ", aliases: [], type: "badge", slaps: 0, abilityType: "passive", rarity: 72, tags: ["mobility"] },
+      { en: "bob", ru: "Боб", aliases: ["bob"], type: "badge", slaps: 0, abilityType: "active", rarity: 86, tags: ["e_ability", "oneshot", "spawner", "bob_lore", "black"] },
+      { en: "rob", ru: "Роб", aliases: ["rob"], type: "badge", slaps: 0, abilityType: "active", rarity: 90, tags: ["e_ability", "oneshot", "immune", "bob_lore", "white"] },
+      { en: "Buddies", ru: "Баддис", aliases: ["друзья"], type: "badge", slaps: 0, abilityType: "passive", rarity: 71, tags: ["immune"] },
+      { en: "Moon", ru: "Луна", aliases: ["мун"], type: "badge", slaps: 0, abilityType: "passive", rarity: 67, tags: ["mobility"] },
+      { en: "Jupiter", ru: "Юпитер", aliases: [], type: "badge", slaps: 0, abilityType: "passive", rarity: 70, tags: ["defense", "knockback"] },
+      { en: "Spy", ru: "Шпион", aliases: ["спай"], type: "badge", slaps: 0, abilityType: "passive", rarity: 88, tags: ["invis", "mobility"] },
+      { en: "Detonator", ru: "Детонатор", aliases: ["детон"], type: "badge", slaps: 0, abilityType: "active", rarity: 95, tags: ["e_ability", "oneshot", "red"] },
+      { en: "Charge", ru: "Чардж", aliases: ["рывок"], type: "badge", slaps: 0, abilityType: "active", rarity: 84, tags: ["e_ability", "mobility", "knockback"] },
+      { en: "Rage", ru: "Ярость", aliases: ["рейдж"], type: "badge", slaps: 0, abilityType: "active", rarity: 61, tags: ["e_ability", "red", "knockback"] },
+      { en: "Trap", ru: "Капкан", aliases: ["трэп", "ловушка"], type: "badge", slaps: 0, abilityType: "active", rarity: 79, tags: ["e_ability", "spawner", "freeze"] },
+      { en: "Slapple", ru: "Слэппл", aliases: ["дерево", "яблоко"], type: "badge", slaps: 0, abilityType: "active", rarity: 78, tags: ["e_ability", "spawner", "mobility"] },
+      { en: "Disarm", ru: "Дизарм", aliases: ["обезоруживание"], type: "badge", slaps: 0, abilityType: "passive", rarity: 75, tags: ["defense"] },
+      { en: "Dominance", ru: "Доминанс", aliases: ["доминирование"], type: "badge", slaps: 0, abilityType: "active", rarity: 82, tags: ["e_ability", "defense", "knockback"] },
+      { en: "Link", ru: "Линк", aliases: ["связь"], type: "badge", slaps: 0, abilityType: "passive", rarity: 77, tags: ["oneshot"] },
+      { en: "Chain", ru: "Цепь", aliases: ["чейн"], type: "badge", slaps: 0, abilityType: "passive", rarity: 81, tags: ["knockback"] },
+      { en: "Rattlebones", ru: "Рэттлбонс", aliases: ["скелет", "кости"], type: "event", slaps: 0, abilityType: "active", rarity: 85, tags: ["e_ability", "mobility", "white"] },
+      { en: "VooDoo", ru: "Вуду", aliases: ["кукла"], type: "badge", slaps: 0, abilityType: "active", rarity: 80, tags: ["e_ability", "spawner"] },
+      { en: "Snowball", ru: "Снежок", aliases: ["сноуболл"], type: "event", slaps: 0, abilityType: "active", rarity: 83, tags: ["e_ability", "spawner", "freeze", "white"] },
+      { en: "Elude", ru: "Элюд", aliases: ["уклонение"], type: "badge", slaps: 0, abilityType: "passive", rarity: 73, tags: ["immune", "mobility"] },
+      { en: "Glitch", ru: "Глитч", aliases: [], type: "badge", slaps: 0, abilityType: "active", rarity: 87, tags: ["e_ability", "freeze", "mobility"] },
+      { en: "Berserk", ru: "Берсерк", aliases: [], type: "badge", slaps: 0, abilityType: "active", rarity: 74, tags: ["e_ability", "red"] },
+      { en: "Kina", ru: "Кина", aliases: ["кинетик", "Kinetic"], type: "badge", slaps: 0, abilityType: "active", rarity: 76, tags: ["e_ability", "knockback"] },
+      { en: "Recall", ru: "Реколл", aliases: ["возврат"], type: "badge", slaps: 0, abilityType: "active", rarity: 82, tags: ["e_ability", "mobility"] },
+      { en: "Quake", ru: "Квейк", aliases: ["землетрясение"], type: "badge", slaps: 0, abilityType: "active", rarity: 79, tags: ["e_ability", "freeze", "knockback"] },
+      { en: "Psycho", ru: "Психо", aliases: ["сайко"], type: "badge", slaps: 0, abilityType: "active", rarity: 84, tags: ["e_ability", "mobility", "purple"] },
+      { en: "Kraken", ru: "Кракен", aliases: ["щупальце"], type: "badge", slaps: 0, abilityType: "active", rarity: 89, tags: ["e_ability", "spawner", "knockback", "blue"] },
+      { en: "Counter", ru: "Каунтер", aliases: ["контратака"], type: "badge", slaps: 0, abilityType: "active", rarity: 83, tags: ["e_ability", "defense", "immune"] },
+      { en: "Hammer", ru: "Хаммер", aliases: ["молот"], type: "badge", slaps: 0, abilityType: "active", rarity: 80, tags: ["e_ability", "knockback"] },
+      { en: "Flamarang", ru: "Фламаранг", aliases: ["огненный бумеранг"], type: "badge", slaps: 0, abilityType: "active", rarity: 91, tags: ["e_ability", "red", "knockback"] },
+      { en: "Retro", ru: "Ретро", aliases: [], type: "badge", slaps: 0, abilityType: "active", rarity: 92, tags: ["e_ability", "mobility", "knockback", "spawner"] },
+      { en: "Rojo", ru: "Роджо", aliases: ["годжо"], type: "badge", slaps: 0, abilityType: "active", rarity: 85, tags: ["e_ability", "bob_lore", "red", "blue", "purple"] },
+      { en: "Alchemist", ru: "Алхимик", aliases: ["алхемист", "зелья"], type: "badge", slaps: 0, abilityType: "active", rarity: 93, tags: ["e_ability", "spawner", "invis", "immune"] },
+      { en: "Necromancer", ru: "Некромант", aliases: ["некромансер", "зомби"], type: "event", slaps: 0, abilityType: "active", rarity: 94, tags: ["e_ability", "spawner", "black"] },
+      { en: "Santa", ru: "Санта", aliases: ["дед мороз"], type: "event", slaps: 0, abilityType: "active", rarity: 92, tags: ["e_ability", "spawner", "red"] },
+      { en: "Frostbite", ru: "Фростбайт", aliases: ["обморожение"], type: "badge", slaps: 0, abilityType: "active", rarity: 93, tags: ["e_ability", "freeze", "blue"] },
+      { en: "Admin", ru: "Админ", aliases: ["админка"], type: "badge", slaps: 0, abilityType: "active", rarity: 96, tags: ["e_ability", "mobility", "freeze", "immune"] },
+      { en: "Avatar", ru: "Аватар", aliases: ["гайд", "guide"], type: "badge", slaps: 0, abilityType: "active", rarity: 98, tags: ["e_ability", "bob_lore", "spawner", "immune"] },
+      { en: "Siphon", ru: "Сифон", aliases: ["сапфир"], type: "badge", slaps: 0, abilityType: "active", rarity: 91, tags: ["e_ability", "blue", "knockback"] },
+      { en: "Poltergeist", ru: "Полтергейст", aliases: [], type: "event", slaps: 0, abilityType: "active", rarity: 95, tags: ["e_ability", "invis", "mobility", "white"] },
+      { en: "Eggler", ru: "Эгглер", aliases: ["яйцо"], type: "event", slaps: 0, abilityType: "active", rarity: 97, tags: ["e_ability", "spawner"] }
+    ];
+
+    // Обновляем счётчики базы в UI
+    document.getElementById('dbCountBadge').textContent = GLOVES.length;
+    document.getElementById('homeTotalGloves').textContent = GLOVES.length;
+
+    // =========================================================================
+    // 2. КАТЕГОРИИ / ЗАДАНИЯ
+    // =========================================================================
+    const CATEGORIES = [
+      { id: "e_ability", text: "имеет активную E-способность", hint: "Нажми E в игре, чтобы активировать", filter: g => g.tags.includes("e_ability") },
+      { id: "passive", text: "имеет пассивную способность", hint: "Срабатывает сама при ударе или постоянно", filter: g => g.abilityType === "passive" },
+      { id: "badge", text: "получается за бейдж", hint: "Нельзя купить просто за слэпы", filter: g => g.type === "badge" },
+      { id: "event", text: "является ивентовой / лимитированной", hint: "Хэллоуин, Новый год, Пасха...", filter: g => g.type === "event" },
+      { id: "under_1k", text: "стоит меньше 1 000 слэпов", hint: "Начальные перчатки на лобби", filter: g => g.type === "slaps" && g.slaps < 1000 },
+      { id: "over_10k", text: "стоит больше 10 000 слэпов", hint: "Дорогие перчатки за слэпы", filter: g => g.type === "slaps" && g.slaps > 10000 },
+      { id: "oneshot", text: "способна ваншотнуть (oneshot)", hint: "Убивает / сносит с одного удара или абилки", filter: g => g.tags.includes("oneshot") },
+      { id: "mobility", text: "даёт мобильность / рывок / телепорт / полёт", hint: "Помогает быстро перемещаться по арене", filter: g => g.tags.includes("mobility") },
+      { id: "spawner", text: "спавнит объекты, стены или сущностей", hint: "Клоны, ловушки, снаряды, постройки...", filter: g => g.tags.includes("spawner") },
+      { id: "freeze", text: "замораживает, оглушает или мешает двигаться", hint: "Станы, лёд, замедление, ловушки", filter: g => g.tags.includes("freeze") },
+      { id: "invis", text: "даёт невидимость или прозрачность", hint: "Можно скрыться от врагов", filter: g => g.tags.includes("invis") },
+      { id: "immune", text: "даёт иммунитет / неуязвимость", hint: "Защищает от ударов или способностей", filter: g => g.tags.includes("immune") },
+      { id: "defense", text: "ориентирована на защиту / блок", hint: "Щиты, парирование, отражение", filter: g => g.tags.includes("defense") },
+      { id: "bob_lore", text: "связана с лором Bob / Rob / Guide", hint: "Боссы, клон, вечный боб и их мир", filter: g => g.tags.includes("bob_lore") },
+      { id: "starts_s", text: "начинается на букву S (англ.)", hint: "Например: S...", filter: g => g.en.toUpperCase().startsWith("S") },
+      { id: "starts_b", text: "начинается на букву B (англ.)", hint: "Например: B...", filter: g => g.en.toUpperCase().startsWith("B") },
+      { id: "starts_r", text: "начинается на букву R (англ.)", hint: "Например: R...", filter: g => g.en.toUpperCase().startsWith("R") },
+      { id: "starts_p", text: "начинается на букву P (англ.)", hint: "Например: P...", filter: g => g.en.toUpperCase().startsWith("P") },
+      { id: "starts_d", text: "начинается на букву D (англ.)", hint: "Например: D...", filter: g => g.en.toUpperCase().startsWith("D") },
+      { id: "starts_a", text: "начинается на букву A (англ.)", hint: "Например: A...", filter: g => g.en.toUpperCase().startsWith("A") },
+      { id: "red", text: "имеет красный/огненный цвет или стиль", hint: "Включая оранжево-красные перчатки", filter: g => g.tags.includes("red") },
+      { id: "blue", text: "имеет синий/голубой/ледяной стиль", hint: "Вода, лёд, алмаз...", filter: g => g.tags.includes("blue") }
+    ];
+
+    // =========================================================================
+    // 3. ЗВУКОВОЙ ДВИЖОК (Web Audio API)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+
+        if (type === 'slap') {
+          // Хлесткий звук слэпа (белый шум + короткий тон)
+          const bufferSize = ctx.sampleRate * 0.12;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.025));
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1400, now);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.45, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+          noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+          noise.start(now);
+        } else if (type === 'error') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.linearRampToValueAtTime(110, now + 0.2);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.23);
+        } else if (type === 'tick') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.06);
+        } else if (type === 'boom') {
+          const bufferSize = ctx.sampleRate * 0.45;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.12));
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(420, now);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.6, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+          noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+          noise.start(now);
+        } else if (type === 'win') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+            gain.gain.setValueAtTime(0.18, now + idx * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.09 + 0.25);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(now + idx * 0.09); osc.stop(now + idx * 0.09 + 0.26);
+          });
+        }
+      } catch (e) { /* игнорируем ошибки аудио в ограниченных браузерах */ }
+    }
+
+    window.toggleSound = function() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇';
+    };
+
+    // =========================================================================
+    // 4. СОХРАНЕНИЕ ПРОГРЕССА (localStorage)
+    // =========================================================================
+    const STORAGE_KEY = 'slapillion_progress_v1';
+    let profile = {
+      name: 'Slapper_' + Math.floor(100 + Math.random() * 900),
+      streak: 0,
+      lastDailyDate: '',
+      bestScore: 0,
+      collected: [],
+      autocomplete: true
+    };
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) profile = { ...profile, ...JSON.parse(raw) };
+      } catch (e) {}
+      updateProfileUI();
+    }
+
+    function saveProfileToStorage() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch (e) {}
+      updateProfileUI();
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function updateProfileUI() {
+      document.getElementById('headerStreak').textContent = profile.streak;
+      document.getElementById('headerName').textContent = profile.name;
+      document.getElementById('homeBestScore').textContent = profile.bestScore;
+      document.getElementById('homeCollected').textContent = profile.collected.length;
+      document.getElementById('autocompleteToggle').checked = profile.autocomplete;
+      document.getElementById('mpPlayerName').value = profile.name;
+
+      const dailyDone = document.getElementById('dailyDoneBadge');
+      if (profile.lastDailyDate === getTodayStr()) dailyDone.classList.remove('hidden');
+      else dailyDone.classList.add('hidden');
+    }
+
+    window.openProfileModal = function() {
+      document.getElementById('profileNameInput').value = profile.name;
+      document.getElementById('modalStreak').textContent = profile.streak;
+      document.getElementById('modalBest').textContent = profile.bestScore;
+      document.getElementById('profileModal').classList.remove('hidden');
+    };
+    window.closeProfileModal = function() {
+      document.getElementById('profileModal').classList.add('hidden');
+    };
+    window.saveProfile = function() {
+      const val = document.getElementById('profileNameInput').value.trim();
+      if (val) profile.name = val.slice(0, 16);
+      saveProfileToStorage();
+      closeProfileModal();
+      showToast('Профиль сохранён!', 'success');
+    };
+    window.toggleAutocompleteSetting = function() {
+      profile.autocomplete = document.getElementById('autocompleteToggle').checked;
+      saveProfileToStorage();
+    };
+
+    // =========================================================================
+    // 5. УТИЛИТЫ (ТОСТ, ПОИСК ПЕРЧАТКИ, РЕДКОСТЬ, ЭКРАНЫ)
+    // =========================================================================
+    function showToast(msg, kind = 'info') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl font-bold text-sm shadow-2xl border-2 pop-in ';
+      if (kind === 'success') el.className += 'bg-emerald-600 text-white border-emerald-300';
+      else if (kind === 'error') el.className += 'bg-rose-600 text-white border-rose-300';
+      else el.className += 'bg-slate-900 text-yellow-200 border-yellow-300/60';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    window.showScreen = function(name) {
+      ['home', 'game', 'results', 'multiplayer'].forEach(s => {
+        document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+      });
+      if (name !== 'game') clearInterval(singleState.timerInterval);
+    };
+
+    function normalize(s) {
+      return (s || '').toLowerCase().replace(/[^a-zа-яё0-9]/gi, '');
+    }
+
+    function findGlove(input) {
+      const norm = normalize(input);
+      if (!norm) return null;
+      return GLOVES.find(g =>
+        normalize(g.en) === norm ||
+        normalize(g.ru) === norm ||
+        (g.aliases || []).some(a => normalize(a) === norm)
+      ) || null;
+    }
+
+    function getRarityBlocks(rarity) {
+      // Перевод редкости 1..100 в блоки 3..30
+      return Math.max(3, Math.min(30, Math.round(3 + (rarity / 100) * 27)));
+    }
+
+    function getRarityMeta(rarity) {
+      if (rarity >= 92) return { label: 'ONE IN A SLAPILLION!', cls: 'text-yellow-300', bg: 'bg-yellow-500/20 border-yellow-300' };
+      if (rarity >= 75) return { label: 'ЭПИК', cls: 'text-purple-300', bg: 'bg-purple-500/20 border-purple-300' };
+      if (rarity >= 45) return { label: 'РЕДКАЯ', cls: 'text-emerald-300', bg: 'bg-emerald-500/20 border-emerald-300' };
+      return { label: 'ОБЫЧНАЯ', cls: 'text-sky-200', bg: 'bg-sky-500/20 border-sky-300/60' };
+    }
+
+    function getBestGloveForCategory(cat) {
+      const list = GLOVES.filter(cat.filter).sort((a, b) => b.rarity - a.rarity);
+      return list[0] || GLOVES[0];
+    }
+
+    function seededRandom(seed) {
+      let x = Math.sin(seed++) * 10000;
+      return x - Math.floor(x);
+    }
+
+    function pickDailyCategories() {
+      const today = getTodayStr().replace(/-/g, '');
+      let seed = parseInt(today, 10);
+      const pool = [...CATEGORIES];
+      const chosen = [];
+      for (let i = 0; i < 7; i++) {
+        const idx = Math.floor(seededRandom(seed + i * 31) * pool.length);
+        chosen.push(pool.splice(idx, 1)[0]);
+      }
+      return chosen;
+    }
+
+    // Автокомплит
+    function setupAutocomplete(inputEl, listEl, onPick) {
+      inputEl.addEventListener('input', () => {
+        if (!profile.autocomplete) {
+          listEl.classList.add('hidden');
+          return;
+        }
+        const q = normalize(inputEl.value);
+        if (!q) { listEl.classList.add('hidden'); return; }
+        const matches = GLOVES.filter(g =>
+          normalize(g.en).includes(q) ||
+          normalize(g.ru).includes(q) ||
+          (g.aliases || []).some(a => normalize(a).includes(q))
+        ).slice(0, 7);
+
+        if (matches.length === 0) {
+          listEl.classList.add('hidden');
+          return;
+        }
+        listEl.innerHTML = matches.map(g => `
+          <button type="button" class="w-full px-4 py-2.5 flex items-center justify-between hover:bg-white/10 transition text-sm" data-en="${g.en}">
+            <span class="font-bold text-white">${g.en} <span class="text-sky-300 font-normal">(${g.ru})</span></span>
+            <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-white/10 text-yellow-200">${g.type}</span>
+          </button>
+        `).join('');
+        listEl.querySelectorAll('button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            inputEl.value = btn.dataset.en;
+            listEl.classList.add('hidden');
+            onPick(btn.dataset.en);
+          });
+        });
+        listEl.classList.remove('hidden');
+      });
+    }
+
+    // =========================================================================
+    // 6. ОДИНОЧНАЯ ИГРА (DAILY & UNLIMITED)
+    // =========================================================================
+    const singleState = {
+      mode: 'daily', // 'daily' | 'unlimited'
+      round: 0,
+      maxRounds: 7,
+      score: 0,
+      categories: [],
+      usedEn: [],
+      history: [],
+      timeLeft: 20,
+      timerInterval: null,
+      answered: false
+    };
+
+    window.startDailyGame = function() {
+      singleState.mode = 'daily';
+      singleState.round = 0;
+      singleState.maxRounds = 7;
+      singleState.score = 0;
+      singleState.categories = pickDailyCategories();
+      singleState.usedEn = [];
+      singleState.history = [];
+      document.getElementById('gameModeLabel').textContent = 'Ежедневный слэп';
+      document.getElementById('goalDisplay').classList.remove('hidden');
+      showScreen('game');
+      loadSingleRound();
+    };
+
+    window.startUnlimitedGame = function() {
+      singleState.mode = 'unlimited';
+      singleState.round = 0;
+      singleState.maxRounds = Infinity;
+      singleState.score = 0;
+      singleState.categories = [];
+      singleState.usedEn = [];
+      singleState.history = [];
+      document.getElementById('gameModeLabel').textContent = 'Безлимитный режим';
+      document.getElementById('goalDisplay').classList.add('hidden');
+      showScreen('game');
+      loadSingleRound();
+    };
+
+    window.confirmExitGame = function() {
+      clearInterval(singleState.timerInterval);
+      showScreen('home');
+    };
+
+    function loadSingleRound() {
+      singleState.answered = false;
+      singleState.timeLeft = 20;
+
+      let cat;
+      if (singleState.mode === 'daily') {
+        cat = singleState.categories[singleState.round];
+      } else {
+        cat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+        singleState.categories[singleState.round] = cat;
+      }
+
+      document.getElementById('roundCounter').textContent =
+        singleState.mode === 'daily'
+          ? `Раунд ${singleState.round + 1} / ${singleState.maxRounds}`
+          : `Раунд ${singleState.round + 1}`;
+      document.getElementById('promptText').textContent = cat.text;
+      document.getElementById('promptHint').textContent = cat.hint;
+      document.getElementById('answerInput').value = '';
+      document.getElementById('answerInput').disabled = false;
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('skipBtn').classList.remove('hidden');
+      document.getElementById('roundFeedback').classList.add('hidden');
+      document.getElementById('nextRoundBtn').classList.add('hidden');
+      document.getElementById('autocompleteList').classList.add('hidden');
+      updateSingleProgressUI();
+
+      setTimeout(() => document.getElementById('answerInput').focus(), 100);
+
+      clearInterval(singleState.timerInterval);
+      document.getElementById('timerValue').textContent = singleState.timeLeft;
+      singleState.timerInterval = setInterval(() => {
+        singleState.timeLeft--;
+        document.getElementById('timerValue').textContent = singleState.timeLeft;
+        if (singleState.timeLeft <= 5 && singleState.timeLeft > 0) playSound('tick');
+        if (singleState.timeLeft <= 0) {
+          clearInterval(singleState.timerInterval);
+          finishRoundTimeout();
+        }
+      }, 1000);
+    }
+
+    function updateSingleProgressUI() {
+      document.getElementById('scoreDisplay').textContent = singleState.score;
+      const pct = singleState.mode === 'daily'
+        ? Math.min(100, Math.round((singleState.score / 128) * 100))
+        : Math.min(100, (singleState.score % 128) / 1.28);
+      document.getElementById('progressPercent').textContent = `${Math.round(pct)}%`;
+      document.getElementById('progressBarFill').style.width = `${pct}%`;
+      document.getElementById('gloveRunner').style.left = `${Math.max(4, Math.min(96, pct))}%`;
+    }
+
+    window.submitSingleAnswer = function(e) {
+      e.preventDefault();
+      if (singleState.answered) return;
+      const val = document.getElementById('answerInput').value.trim();
+      const glove = findGlove(val);
+      const cat = singleState.categories[singleState.round];
+
+      if (!glove) {
+        playSound('error');
+        showToast('Перчатка не найдена в базе! Попробуй другое название.', 'error');
+        shakeElement(document.getElementById('answerInput'));
+        return;
+      }
+      if (singleState.usedEn.includes(glove.en)) {
+        playSound('error');
+        showToast('Эта перчатка уже использовалась!', 'error');
+        shakeElement(document.getElementById('answerInput'));
+        return;
+      }
+      if (!cat.filter(glove)) {
+        playSound('error');
+        showToast(`${glove.en} не подходит под задание!`, 'error');
+        shakeElement(document.getElementById('answerInput'));
+        return;
+      }
+
+      // Правильный ответ!
+      clearInterval(singleState.timerInterval);
+      singleState.answered = true;
+      singleState.usedEn.push(glove.en);
+      const blocks = getRarityBlocks(glove.rarity);
+      singleState.score += blocks;
+      const best = getBestGloveForCategory(cat);
+      const meta = getRarityMeta(glove.rarity);
+
+      // Сохраняем в коллекцию
+      if (!profile.collected.includes(glove.en)) {
+        profile.collected.push(glove.en);
+        saveProfileToStorage();
+      }
+
+      playSound(glove.rarity >= 90 ? 'win' : 'slap');
+      singleState.history.push({ cat: cat.text, glove: glove.en, ru: glove.ru, blocks, rarity: glove.rarity, best: best.en });
+
+      showRoundFeedback(true, glove, blocks, meta, best);
+      updateSingleProgressUI();
+    };
+
+    window.skipRound = function() {
+      if (singleState.answered) return;
+      clearInterval(singleState.timerInterval);
+      finishRoundTimeout(true);
+    };
+
+    function finishRoundTimeout(skipped = false) {
+      singleState.answered = true;
+      const cat = singleState.categories[singleState.round];
+      const best = getBestGloveForCategory(cat);
+      playSound('error');
+      singleState.history.push({ cat: cat.text, glove: skipped ? 'Пропуск' : 'Время вышло', ru: '', blocks: 0, rarity: 0, best: best.en });
+      showRoundFeedback(false, null, 0, null, best, skipped);
+    }
+
+    function showRoundFeedback(ok, glove, blocks, meta, best, skipped = false) {
+      document.getElementById('answerInput').disabled = true;
+      document.getElementById('submitBtn').disabled = true;
+      document.getElementById('skipBtn').classList.add('hidden');
+      document.getElementById('autocompleteList').classList.add('hidden');
+
+      const fb = document.getElementById('roundFeedback');
+      fb.classList.remove('hidden');
+      if (ok) {
+        fb.className = `mt-5 p-4 rounded-2xl border-2 text-left pop-in ${meta.bg}`;
+        fb.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold uppercase ${meta.cls}">${meta.label}</div>
+              <div class="font-game text-xl text-white">✅ ${glove.en} <span class="text-sm text-sky-200 font-normal">(${glove.ru})</span></div>
+            </div>
+            <div class="font-game text-3xl font-bold text-yellow-300">+${blocks}</div>
+          </div>
+          <div class="text-xs text-sky-100/85 mt-2">
+            Самый редкий вариант: <b class="text-yellow-200">${best.en} (${best.ru})</b> — +${getRarityBlocks(best.rarity)} блоков
+          </div>
+        `;
+      } else {
+        fb.className = 'mt-5 p-4 rounded-2xl border-2 border-rose-400/60 bg-rose-500/20 text-left pop-in';
+        fb.innerHTML = `
+          <div class="font-game text-lg text-rose-200 mb-1">${skipped ? '⏭️ Раунд пропущен' : '⏰ Время вышло!'} (+0 блоков)</div>
+          <div class="text-xs text-white/85">
+            Лучший ответ был: <b class="text-yellow-300">${best.en} (${best.ru})</b> — +${getRarityBlocks(best.rarity)} блоков
+          </div>
+        `;
+      }
+
+      const nextBtn = document.getElementById('nextRoundBtn');
+      nextBtn.classList.remove('hidden');
+      if (singleState.mode === 'daily' && singleState.round >= singleState.maxRounds - 1) {
+        nextBtn.textContent = '📊 Смотреть итоги';
+      } else {
+        nextBtn.textContent = 'Следующий раунд →';
+      }
+    }
+
+    window.goNextRound = function() {
+      if (singleState.mode === 'daily' && singleState.round >= singleState.maxRounds - 1) {
+        finishDailyGame();
+      } else {
+        singleState.round++;
+        loadSingleRound();
+      }
+    };
+
+    function finishDailyGame() {
+      const score = singleState.score;
+      const won = score >= 128;
+      if (won) playSound('win');
+
+      if (score > profile.bestScore) profile.bestScore = score;
+      if (profile.lastDailyDate !== getTodayStr()) {
+        profile.lastDailyDate = getTodayStr();
+        profile.streak += 1;
+      }
+      saveProfileToStorage();
+
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('resultEmoji').textContent = won ? '👑' : '🧤';
+      document.getElementById('resultTitle').textContent = won ? 'ПОБЕДА! Конец арены!' : 'Неплохой результат!';
+      document.getElementById('resultSubtitle').textContent = won
+        ? 'Ты пробил отметку в 128 блоков!'
+        : `До финиша не хватило всего ${128 - score} блоков.`;
+
+      const list = document.getElementById('roundsSummaryList');
+      list.innerHTML = singleState.history.map((h, i) => `
+        <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-sm">
+          <div class="min-w-0">
+            <div class="text-[11px] text-sky-300 truncate">${i + 1}. ${h.cat}</div>
+            <div class="font-bold text-white">${h.glove} ${h.ru ? `<span class="text-white/50 font-normal">(${h.ru})</span>` : ''}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-game font-bold ${h.blocks > 0 ? 'text-yellow-300' : 'text-rose-400'}">+${h.blocks}</div>
+            <div class="text-[10px] text-white/50">топ: ${h.best}</div>
+          </div>
+        </div>
+      `).join('');
+
+      showScreen('results');
+    }
+
+    window.shareResult = function() {
+      const blocksEmoji = singleState.history.map(h => {
+        if (h.blocks >= 24) return '🟨';
+        if (h.blocks >= 17) return '🟪';
+        if (h.blocks >= 9) return '🟩';
+        if (h.blocks > 0) return '🟦';
+        return '⬛';
+      }).join('');
+      const text = `🧤 Slapillion (${getTodayStr()})\nСчёт: ${singleState.score}/128 блоков\n${blocksEmoji}\nСтрик: 🔥 ${profile.streak}`;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Результат скопирован в буфер!', 'success');
+      } catch (e) {
+        showToast('Не удалось скопировать текст', 'error');
+      }
+      document.body.removeChild(ta);
+    };
+
+    function shakeElement(el) {
+      el.classList.remove('animate-shake');
+      void el.offsetWidth;
+      el.classList.add('animate-shake');
+    }
+
+    setupAutocomplete(
+      document.getElementById('answerInput'),
+      document.getElementById('autocompleteList'),
+      () => submitSingleAnswer(new Event('submit'))
+    );
+
+    // =========================================================================
+    // 7. МУЛЬТИПЛЕЕР (FIREBASE FIRESTORE — РЕЖИМ БОМБЫ)
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'slapillion-default';
+    let db = null, auth = null, currentUser = null;
+    let currentRoomCode = null;
+    let roomUnsub = null;
+    let currentRoomData = null;
+    let bombTickInterval = null;
+
+    async function initFirebase() {
+      const statusEl = document.getElementById('mpAuthStatus');
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          statusEl.textContent = '⚠️ Нет Firebase конфига';
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        statusEl.textContent = '🟢 Онлайн готов';
+        statusEl.className = 'text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40';
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = '🔴 Ошибка подключения';
+      }
+    }
+
+    function roomDocRef(code) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'slapillion_rooms', code);
+    }
+
+    function genRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    window.createMultiplayerRoom = async function() {
+      if (!currentUser || !db) {
+        showToast('Онлайн ещё подключается...', 'error');
+        return;
+      }
+      const name = (document.getElementById('mpPlayerName').value.trim() || profile.name).slice(0, 16);
+      profile.name = name;
+      saveProfileToStorage();
+
+      const code = genRoomCode();
+      const cat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+      const room = {
+        code,
+        hostId: currentUser.uid,
+        status: 'lobby', // lobby | playing | finished
+        categoryId: cat.id,
+        categoryText: cat.text,
+        usedGloves: [],
+        turnOrder: [currentUser.uid],
+        currentTurnUid: currentUser.uid,
+        bombEndsAt: Date.now() + 18000,
+        lastEvent: 'Комната создана!',
+        winnerName: '',
+        players: {
+          [currentUser.uid]: { uid: currentUser.uid, name, lives: 3, ready: true }
+        }
+      };
+
+      try {
+        await setDoc(roomDocRef(code), room);
+        subscribeToRoom(code);
+        showToast(`Комната ${code} создана!`, 'success');
+      } catch (e) {
+        console.error(e);
+        showToast('Ошибка создания комнаты', 'error');
+      }
+    };
+
+    window.joinMultiplayerRoom = async function() {
+      if (!currentUser || !db) {
+        showToast('Онлайн ещё подключается...', 'error');
+        return;
+      }
+      const code = document.getElementById('mpJoinCode').value.trim().toUpperCase();
+      if (!code) { showToast('Введи код комнаты', 'error'); return; }
+      const name = (document.getElementById('mpPlayerName').value.trim() || profile.name).slice(0, 16);
+      profile.name = name;
+      saveProfileToStorage();
+
+      try {
+        const snap = await getDoc(roomDocRef(code));
+        if (!snap.exists()) {
+          showToast('Комната не найдена!', 'error');
+          return;
+        }
+        const data = snap.data();
+        if (data.status !== 'lobby') {
+          showToast('В этой комнате уже идёт игра!', 'error');
+          return;
+        }
+        const players = { ...(data.players || {}) };
+        players[currentUser.uid] = { uid: currentUser.uid, name, lives: 3, ready: false };
+        const turnOrder = Array.from(new Set([...(data.turnOrder || []), currentUser.uid]));
+        await updateDoc(roomDocRef(code), { players, turnOrder });
+        subscribeToRoom(code);
+      } catch (e) {
+        console.error(e);
+        showToast('Не удалось войти в комнату', 'error');
+      }
+    };
+
+    function subscribeToRoom(code) {
+      if (roomUnsub) roomUnsub();
+      currentRoomCode = code;
+      roomUnsub = onSnapshot(roomDocRef(code), (snap) => {
+        if (!snap.exists()) {
+          leaveMultiplayerRoom(false);
+          showToast('Комната была закрыта', 'info');
+          return;
+        }
+        currentRoomData = snap.data();
+        renderMultiplayerState(currentRoomData);
+      }, (err) => {
+        console.error(err);
+        showToast('Ошибка синхронизации комнаты', 'error');
+      });
+    }
+
+    window.leaveMultiplayerRoom = async function(cleanup = true) {
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      clearInterval(bombTickInterval);
+      if (cleanup && currentRoomCode && currentUser && db && currentRoomData) {
+        try {
+          if (currentRoomData.hostId === currentUser.uid) {
+            await deleteDoc(roomDocRef(currentRoomCode));
+          } else {
+            const players = { ...(currentRoomData.players || {}) };
+            delete players[currentUser.uid];
+            const turnOrder = (currentRoomData.turnOrder || []).filter(id => id !== currentUser.uid);
+            await updateDoc(roomDocRef(currentRoomCode), { players, turnOrder });
+          }
+        } catch (e) {}
+      }
+      currentRoomCode = null;
+      currentRoomData = null;
+      ['mp-lobby', 'mp-game', 'mp-finished'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('mp-menu').classList.remove('hidden');
+    };
+
+    window.copyRoomCode = function() {
+      if (!currentRoomCode) return;
+      const ta = document.createElement('textarea');
+      ta.value = currentRoomCode;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Код комнаты скопирован!', 'success'); } catch (e) {}
+      document.body.removeChild(ta);
+    };
+
+    window.toggleReady = async function() {
+      if (!currentRoomCode || !currentRoomData || !currentUser) return;
+      const me = currentRoomData.players?.[currentUser.uid];
+      if (!me) return;
+      const players = { ...currentRoomData.players };
+      players[currentUser.uid] = { ...me, ready: !me.ready };
+      await updateDoc(roomDocRef(currentRoomCode), { players });
+    };
+
+    window.hostStartGame = async function() {
+      if (!currentRoomCode || !currentRoomData || currentRoomData.hostId !== currentUser.uid) return;
+      const cat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+      const players = {};
+      Object.values(currentRoomData.players || {}).forEach(p => {
+        players[p.uid] = { ...p, lives: 3 };
+      });
+      const turnOrder = Object.keys(players);
+      await updateDoc(roomDocRef(currentRoomCode), {
+        status: 'playing',
+        players,
+        turnOrder,
+        currentTurnUid: turnOrder[0],
+        categoryId: cat.id,
+        categoryText: cat.text,
+        usedGloves: [],
+        bombEndsAt: Date.now() + 18000,
+        lastEvent: '🔥 Бомба запущена! Ходит ' + (players[turnOrder[0]]?.name || 'игрок'),
+        winnerName: ''
+      });
+    };
+
+    function renderMultiplayerState(data) {
+      document.getElementById('mp-menu').classList.add('hidden');
+      document.getElementById('mp-lobby').classList.toggle('hidden', data.status !== 'lobby');
+      document.getElementById('mp-game').classList.toggle('hidden', data.status !== 'playing');
+      document.getElementById('mp-finished').classList.toggle('hidden', data.status !== 'finished');
+
+      const playersArr = Object.values(data.players || {});
+      const isHost = currentUser && data.hostId === currentUser.uid;
+
+      if (data.status === 'lobby') {
+        document.getElementById('lobbyRoomCode').textContent = data.code;
+        document.getElementById('lobbyPlayerCount').textContent = playersArr.length;
+        document.getElementById('lobbyPlayersList').innerHTML = playersArr.map(p => `
+          <div class="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-slate-900/70 border border-white/15">
+            <span class="font-bold text-white truncate">${p.uid === data.hostId ? '👑 ' : ''}${p.name}</span>
+            <span class="text-xs font-bold ${p.ready ? 'text-emerald-300' : 'text-slate-400'}">${p.ready ? 'Готов' : 'Не готов'}</span>
+          </div>
+        `).join('');
+        document.getElementById('hostStartBtn').classList.toggle('hidden', !isHost);
+        document.getElementById('lobbyWaitText').textContent = isHost
+          ? 'Ты хост — можешь запускать игру, когда все будут готовы!'
+          : 'Ожидаем, пока хост начнёт раунд...';
+        clearInterval(bombTickInterval);
+      }
+
+      if (data.status === 'playing') {
+        document.getElementById('gameRoomCode').textContent = data.code;
+        document.getElementById('mpPromptText').textContent = data.categoryText;
+        document.getElementById('mpLastEvent').textContent = data.lastEvent || '';
+
+        const isMyTurn = currentUser && data.currentTurnUid === currentUser.uid;
+        const turnPlayer = data.players?.[data.currentTurnUid];
+        document.getElementById('mpTurnBanner').textContent = isMyTurn
+          ? '⚡ ТВОЙ ХОД! Быстрее!'
+          : `Ходит: ${turnPlayer?.name || '...'}`;
+
+        document.getElementById('mpAnswerInput').disabled = !isMyTurn;
+        document.getElementById('mpSubmitBtn').disabled = !isMyTurn;
+        if (isMyTurn) setTimeout(() => document.getElementById('mpAnswerInput').focus(), 50);
+
+        document.getElementById('mpPlayersArena').innerHTML = playersArr.map(p => {
+          const active = p.uid === data.currentTurnUid;
+          const hearts = p.lives > 0 ? '❤️'.repeat(p.lives) : '💀';
+          return `
+            <div class="p-3 rounded-2xl border-2 text-center transition ${active ? 'bg-rose-500/30 border-yellow-300 scale-[1.03]' : 'bg-slate-900/65 border-white/10'} ${p.lives <= 0 ? 'opacity-45' : ''}">
+              <div class="font-bold text-sm truncate text-white">${p.name}</div>
+              <div class="text-sm mt-1">${hearts}</div>
+              ${active ? '<div class="text-[10px] font-bold text-yellow-300 mt-0.5">С БОМБОЙ 💣</div>' : ''}
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('mpUsedGloves').innerHTML = (data.usedGloves || []).slice(-10).map(g =>
+          `<span class="px-2 py-0.5 rounded-lg bg-white/10 text-[11px] font-semibold text-sky-100">${g}</span>`
+        ).join('');
+
+        clearInterval(bombTickInterval);
+        bombTickInterval = setInterval(() => {
+          const left = Math.max(0, Math.ceil((data.bombEndsAt - Date.now()) / 1000));
+          document.getElementById('mpBombTimer').textContent = left;
+          if (left <= 4 && left > 0) playSound('tick');
+          if (left <= 0 && isHost) {
+            clearInterval(bombTickInterval);
+            handleBombExplode(data);
+          }
+        }, 250);
+      }
+
+      if (data.status === 'finished') {
+        clearInterval(bombTickInterval);
+        document.getElementById('mpWinnerName').textContent = `Победил: ${data.winnerName}!`;
+        document.getElementById('mpRematchBtn').classList.toggle('hidden', !isHost);
+        playSound('win');
+      }
+    }
+
+    async function handleBombExplode(data) {
+      playSound('boom');
+      const players = { ...(data.players || {}) };
+      const victimUid = data.currentTurnUid;
+      if (players[victimUid]) {
+        players[victimUid] = { ...players[victimUid], lives: Math.max(0, players[victimUid].lives - 1) };
+      }
+
+      const alive = (data.turnOrder || []).filter(uid => players[uid] && players[uid].lives > 0);
+      if (alive.length <= 1) {
+        const winner = alive.length === 1 ? players[alive[0]].name : 'Ничья';
+        await updateDoc(roomDocRef(currentRoomCode), {
+          status: 'finished',
+          players,
+          winnerName: winner,
+          lastEvent: `💥 Взрыв! Выжил ${winner}`
+        });
+        return;
+      }
+
+      const curIdx = alive.indexOf(victimUid);
+      const nextUid = alive[(curIdx + 1) % alive.length];
+      const nextCat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+
+      await updateDoc(roomDocRef(currentRoomCode), {
+        players,
+        currentTurnUid: nextUid,
+        categoryId: nextCat.id,
+        categoryText: nextCat.text,
+        usedGloves: [],
+        bombEndsAt: Date.now() + 18000,
+        lastEvent: `💥 БУМ! ${players[victimUid]?.name} потерял ❤️!`
+      });
+    }
+
+    window.submitMultiplayerAnswer = async function(e) {
+      e.preventDefault();
+      if (!currentRoomData || !currentUser || currentRoomData.currentTurnUid !== currentUser.uid) return;
+      const input = document.getElementById('mpAnswerInput');
+      const glove = findGlove(input.value.trim());
+      const cat = CATEGORIES.find(c => c.id === currentRoomData.categoryId);
+
+      if (!glove) {
+        playSound('error');
+        showToast('Перчатка не найдена!', 'error');
+        shakeElement(input);
+        return;
+      }
+      if ((currentRoomData.usedGloves || []).includes(glove.en)) {
+        playSound('error');
+        showToast('Эта перчатка уже была!', 'error');
+        shakeElement(input);
+        return;
+      }
+      if (!cat || !cat.filter(glove)) {
+        playSound('error');
+        showToast(`${glove.en} не подходит под категорию!`, 'error');
+        shakeElement(input);
+        return;
+      }
+
+      playSound('slap');
+      input.value = '';
+      document.getElementById('mpAutocompleteList').classList.add('hidden');
+
+      const alive = (currentRoomData.turnOrder || []).filter(uid => (currentRoomData.players?.[uid]?.lives || 0) > 0);
+      const curIdx = alive.indexOf(currentUser.uid);
+      const nextUid = alive[(curIdx + 1) % alive.length];
+      const newUsed = [...(currentRoomData.usedGloves || []), glove.en];
+      const nextTime = Math.max(8000, 18000 - newUsed.length * 700); // бомба ускоряется с каждым ходом!
+
+      await updateDoc(roomDocRef(currentRoomCode), {
+        usedGloves: newUsed,
+        currentTurnUid: nextUid,
+        bombEndsAt: Date.now() + nextTime,
+        lastEvent: `✋ ${currentRoomData.players[currentUser.uid]?.name}: ${glove.en}!`
+      });
+    };
+
+    setupAutocomplete(
+      document.getElementById('mpAnswerInput'),
+      document.getElementById('mpAutocompleteList'),
+      () => submitMultiplayerAnswer(new Event('submit'))
+    );
+
+    // Инициализация
+    loadProfile();
+    initFirebase();
+  </script>
+</body>
+</html>
